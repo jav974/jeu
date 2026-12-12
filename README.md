@@ -183,6 +183,80 @@ Prochaines étapes :
 2. Styles IA (cartoon, img2img).
 3. Plus de types de jeu (course, vue de dessus avec salles reliées).
 
+## Liens utiles
+
+Avant d'utiliser une ressource, lire sa licence : **CC0** = libre sans condition ; **CC BY** = libre en citant l'auteur (dans un fichier `CREDITS` ou l'écran titre) ; « gratuit » ne veut pas toujours dire réutilisable dans un jeu partagé.
+
+### Images 2D, pixel art, icônes
+
+| Site | Ce qu'on y trouve |
+|---|---|
+| [Kenney](https://kenney.nl/assets) | des milliers de sprites, tuiles, interfaces, sons et modèles 3D, tout en CC0 |
+| [OpenGameArt](https://opengameart.org) | sprites, tuiles, musiques et bruitages libres (licence indiquée sur chaque page) |
+| [itch.io : ressources gratuites](https://itch.io/game-assets/free) | packs de pixel art, personnages, décors, interfaces faits par des indépendants |
+| [CraftPix : gratuits](https://craftpix.net/freebies/) | packs 2D (personnages, décors, tuiles) |
+| [game-icons.net](https://game-icons.net) | plus de 4 000 icônes de jeu (CC BY) |
+| [Lospec : palettes](https://lospec.com/palette-list) | les palettes de couleurs du pixel art et des vieilles consoles |
+
+### 3D, textures, animation
+
+| Site | Ce qu'on y trouve |
+|---|---|
+| [Poly Haven](https://polyhaven.com) | modèles, textures et ciels HDRI en CC0, de très bonne qualité |
+| [ambientCG](https://ambientcg.com) | textures PBR (bois, pierre, métal…) en CC0 |
+| [Quaternius](https://quaternius.com) | packs de modèles low poly animés en CC0 |
+| [Poly Pizza](https://poly.pizza) | moteur de recherche de modèles low poly libres |
+| [Sketchfab](https://sketchfab.com) | énorme bibliothèque 3D (filtrer « téléchargeable » et vérifier la licence) |
+| [Mixamo](https://www.mixamo.com) | animations de personnages 3D (marche, saut, combat), avec un compte Adobe gratuit |
+
+### Sons et musique
+
+| Site | Ce qu'on y trouve |
+|---|---|
+| [sfxr.me](https://sfxr.me) | fabrique de bruitages rétro dans le navigateur (saut, pièce, explosion…) |
+| [ChipTone](https://sfbgames.itch.io/chiptone) | fabrique de bruitages, plus de réglages |
+| [Bfxr](https://www.bfxr.net) | fabrique de bruitages rétro, version étendue de sfxr |
+| [BeepBox](https://www.beepbox.co) | composer une musique chiptune dans le navigateur, très simple |
+| [Freesound](https://freesound.org) | des centaines de milliers de sons enregistrés (CC0 ou CC BY selon le son) |
+| [Pixabay : bruitages](https://pixabay.com/sound-effects/) et [musiques](https://pixabay.com/music/) | sons et musiques libres d'usage |
+| [Incompetech](https://incompetech.com/music/royalty-free/) | musiques de Kevin MacLeod (CC BY), classées par ambiance |
+| [Sonniss : GDC Game Audio Bundle](https://sonniss.com/gameaudiogdc) | des dizaines de Go de bruitages professionnels offerts chaque année |
+
+### Logiciels
+
+| Logiciel | Pour quoi faire |
+|---|---|
+| [Piskel](https://www.piskelapp.com) | pixel art et animations dans le navigateur, idéal pour commencer |
+| [Lospec Pixel Editor](https://lospec.com/pixel-editor) | pixel art dans le navigateur |
+| [Aseprite](https://www.aseprite.org) (payant) / [LibreSprite](https://libresprite.github.io) (gratuit) | la référence du pixel art et des animations image par image |
+| [Krita](https://krita.org) | peinture et dessin numérique |
+| [Blender](https://www.blender.org) | modélisation, animation et rendu 3D |
+| [Tiled](https://www.mapeditor.org) / [LDtk](https://ldtk.io) | éditeurs de niveaux en tuiles |
+| [Audacity](https://www.audacityteam.org) | enregistrer et retoucher des sons |
+| [Bosca Ceoil](https://boscaceoil.net) | composer de la musique de jeu, très simple |
+
+### Moteurs de jeu
+
+| Moteur | En deux mots |
+|---|---|
+| [Scratch](https://scratch.mit.edu) | blocs à assembler, pour débuter (export `.sb3` fourni par `d2j-scratch`) |
+| [GDevelop](https://gdevelop.io) | jeux 2D sans code, avec des événements « quand… alors… » |
+| [PICO-8](https://www.lexaloffle.com/pico-8.php) | console imaginaire rétro, petits jeux en Lua (payant) |
+| [Godot](https://godotengine.org) | moteur 2D/3D complet, libre et gratuit |
+| [Phaser](https://phaser.io) | jeux 2D en JavaScript dans le navigateur |
+| [LÖVE](https://love2d.org) | jeux 2D en Lua, minimaliste |
+
+### Apprendre et s'inspirer
+
+| Site | Ce qu'on y trouve |
+|---|---|
+| [Game Maker's Toolkit](https://www.youtube.com/@GMTK) | vidéos sur le game design : pourquoi tel jeu est agréable à jouer |
+| [Red Blob Games](https://www.redblobgames.com) | explications interactives : grilles, recherche de chemin, génération de cartes |
+| [Game Programming Patterns](https://gameprogrammingpatterns.com) | livre gratuit sur l'architecture du code d'un jeu |
+| [GDC Vault : gratuit](https://gdcvault.com/free) | conférences de développeurs de jeux |
+| [Google Fonts](https://fonts.google.com) | polices libres pour les titres et l'interface |
+| [itch.io : game jams](https://itch.io/jams) / [Ludum Dare](https://ldjam.com) | concours où l'on fait un jeu en un week-end, sur un thème |
+
 ## Crédits
 
 Les dessins d'exemple de `samples/raw/` viennent de Wikimedia Commons, sous licences libres : auteurs et licences dans [samples/README.md](samples/README.md). Ceux du jeu d'exemple en sont détourés : [exemples/demo/README.md](exemples/demo/README.md).
