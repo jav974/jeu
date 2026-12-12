@@ -55,7 +55,7 @@
     "ennemi+1": "👾 un ennemi de plus", "ennemis-vite": "🏎️ les ennemis accélèrent", "objet+1": "⭐ un objet de plus",
     "etincelles": "✨ des étincelles", "explosion": "💥 une explosion", "fumee": "💨 de la fumée", "coeurs": "💕 des cœurs",
     "flash": "⚡ un éclair blanc", "ralenti": "🐌 ralenti", "invincible": "🛡️ invincible 5 secondes", "arme+": "🗡️ arme plus forte",
-    "boss": "🐉 le boss arrive", "niveau-suivant": "🚪 niveau suivant", "gagne": "🏆 gagné !", "perdu": "💀 perdu",
+    "boss": "🐉 le boss arrive", "niveau-suivant": "🚪 niveau suivant", "recommence": "🔁 recommencer le niveau", "gagne": "🏆 gagné !", "perdu": "💀 perdu",
   };
   const CONDITIONS = D2J.CONDITIONS = {
     "touche-objet": "le héros touche un objet", "touche-ennemi": "le héros touche un ennemi",
@@ -176,7 +176,7 @@
       const R = this.R;
       this.score = 0; this.vies = R.vies; this.state = "pret"; this.particles = []; this.floats = []; this.shake = 0;
       this.speedMul = 1; this.enemyMul = 1; this.endTimer = 0; this.timeScale = 1; this.slowT = 0; this.flashT = 0; this.bannerT = 0;
-      this.levelIndex = 0; this.armeBonus = 0; this.totalTime = 0;
+      this.levelIndex = 0; this.armeBonus = 0; this.totalTime = 0; this.morts = 0;
       this.sounds.stopMusic();
       this.startLevel(0);
       this.emit("reset");
@@ -189,7 +189,7 @@
     musicFor() { const n = this.level; return (n && n.musique) || this.setup.musique; }
     get level() { return this.setup.niveaux[this.levelIndex] || null; }
     startLevel(i) {
-      this.levelIndex = i;
+      this.levelIndex = i; this.scoreDebutNiveau = this.score; this.mortT = 0;
       this.fired = new Set(); this.prevTouch = new Set(); this.prevCond = new Map(); this.levelTime = 0;
       this.chrono = this.R.chrono || 0; this.projectiles = []; this.slashes = []; this.bossActor = null;
       this.buildWorld(); // monde.js : murs, plateformes, caméra, points d'apparition
@@ -213,12 +213,22 @@
       if (i > 0 || this.setup.niveaux.length > 1) this.banner(this.level && this.level.nom ? this.level.nom : "Niveau " + (i + 1), 1.8);
       this.emit("niveau", { index: i });
     }
+    mourir() { // le héros éclate, puis le niveau recommence depuis le début
+      const hero = this.hero; if (this.mortT > 0 || this.state !== "jeu") return;
+      this.mortT = .7; hero.mort = true; this.morts = (this.morts || 0) + 1;
+      this.preset("explosion", hero.x, hero.y - hero.h / 2); this.shake = .3; this.sounds.play("aie");
+      this.emit("mort", { morts: this.morts });
+    }
+    recommencer() {
+      const keep = { vies: this.vies, morts: this.morts, score: this.scoreDebutNiveau ?? this.score };
+      this.startLevel(this.levelIndex); Object.assign(this, keep); this.scoreDebutNiveau = this.score; this.mortT = 0;
+    }
     nextLevel() {
       if (this.levelIndex + 1 >= this.setup.niveaux.length) return this.win();
       this.sounds.play("niveau");
       const keep = { score: this.score, vies: this.vies };
       this.startLevel(this.levelIndex + 1);
-      Object.assign(this, keep);
+      Object.assign(this, keep); this.scoreDebutNiveau = this.score;
       this.sounds.startMusic(this.musicFor());
     }
     spawn(role, at) {
@@ -270,6 +280,7 @@
       this.pressed = {};
     }
     updateHero(dt) {
+      if (this.mortT > 0) { this.mortT -= dt; if (this.mortT <= 0) this.recommencer(); return; }
       const R = this.R, hero = this.hero;
       const speed = (70 + R.vitesse * 42) * this.speedMul;
       hero.frameTime = .6 / (R.vitesseMarche || 5); // vitesse de l'animation de marche
@@ -298,6 +309,7 @@
 
     /* --- les règles : chaque condition se déclenche une fois, au moment où elle devient vraie */
     updateRules() {
+      if (this.mortT > 0) return;
       const hero = this.hero, now = new Set(), hit = new Map();
       const touches = a => { if (!hit.has(a.id)) hit.set(a.id, a.alive && D2J.touching(hero, a)); return hit.get(a.id); };
       const rules = this.rulesWithDefaults();
@@ -362,6 +374,7 @@
           case "confettis": this.burst(at.x, at.y - at.h / 2, 40); break;
           case "etincelles": case "explosion": case "fumee": case "coeurs": this.preset(fx, at.x, at.y - (at.h || 0) / 2); if (fx === "explosion") this.sounds.play("preset:explosion"); break;
           case "tremble": this.shake = .35; break;
+          case "recommence": this.mourir(); break;
           case "flash": this.flashT = .35; break;
           case "ralenti": this.slowT = 1.6; break;
           case "invincible": hero.inv = 5; this.float("🛡️", hero, "#1971c2"); break;

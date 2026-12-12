@@ -26,10 +26,12 @@
       const E = this.setup.ecrans || {}, HUD = this.setup.hud || {}, t = performance.now() / 1000;
       g.save();
       g.textBaseline = "top"; g.textAlign = "left"; g.font = `800 34px ${FONT}`;
-      outlined(g, `${HUD.score || "⭐"} ${this.score}`, 18, 14, "#2b2620");
+      let x = 18; // à gauche : le score, puis le compteur de morts
+      if (HUD.score !== false) { outlined(g, `${HUD.score || "⭐"} ${this.score}`, x, 14, "#2b2620"); x += g.measureText(`${HUD.score || "⭐"} ${this.score}`).width + 28; }
+      if (HUD.morts) outlined(g, `${HUD.morts === true ? "💀" : HUD.morts} ${this.morts || 0}`, x, 14, "#2b2620");
       g.textAlign = "right"; g.font = `30px system-ui, sans-serif`;
       const heart = HUD.vies || "❤️";
-      g.fillText(heart.repeat(Math.max(0, Math.min(this.vies, 10))) + (this.vies > 10 ? "+" : ""), W - 16, 16);
+      if (HUD.vies !== false) g.fillText(heart.repeat(Math.max(0, Math.min(this.vies, 10))) + (this.vies > 10 ? "+" : ""), W - 16, 16);
       if (this.R.chrono > 0 && this.state !== "pret") { // chrono
         const s = Math.max(0, Math.ceil(this.chrono)), low = s <= 10;
         g.textAlign = "center"; g.font = `800 ${low ? 38 + Math.sin(t * 10) * 3 : 34}px ${FONT}`;

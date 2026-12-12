@@ -85,7 +85,12 @@
       if (a.y > world.h + 250) { // tombé dans un trou
         if (a.role === "heros") {
           if (world.kind === "plat") { a.y = world.solids[0].y; a.vy = 0; }
-          else { const s = a.safe || world.start; this.hurt(1, null); a.x = s.x; a.y = s.y - 4; a.vy = 0; a.kbx = 0; this.snapCamera(); }
+          else {
+            const regles = this.rulesWithDefaults().filter(r => r.si === "touche-piege");
+            if (regles.length) regles.forEach(r => this.apply(r.alors, null)); else this.hurt(1, null);
+            if (this.mortT > 0) { a.vy = 0; return; } // il recommence le niveau
+            const s = a.safe || world.start; a.x = s.x; a.y = s.y - 4; a.vy = 0; a.kbx = 0; this.snapCamera();
+          }
         } else a.alive = false;
       }
     },

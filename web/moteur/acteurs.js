@@ -80,7 +80,7 @@
       if (this.flying && this.role !== "heros") bob = Math.sin(this.t * 4) * h * .08;
       return { rot, bob, sx, sy };
     }
-    hidden() { return this.inv > 0 && this.role === "heros" && Math.floor(this.inv * 12) % 2; }
+    hidden() { return this.mort || this.inv > 0 && this.role === "heros" && Math.floor(this.inv * 12) % 2; }
     draw(ctx, shadow = true) {
       if (this.hidden()) return;
       const im = this.img, h = this.h, w = this.w, P = this.pose();

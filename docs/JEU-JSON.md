@@ -109,7 +109,7 @@ Conditions (`si`) :
 | `temps` | oui | `n` secondes depuis le début du niveau |
 | `chrono-fini` | | le chrono (`reglages.chrono`) arrive à zéro (sans règle : perdu) |
 | `porte` | | le héros passe une porte `P` (sans règle : niveau suivant) |
-| `touche-piege` | | le héros touche des piques `^` ou tombe dans l'eau `~` (sans règle : -1 vie) |
+| `touche-piege` | | le héros touche des piques `^`, tombe dans l'eau `~` ou dans un trou (sans règle : -1 vie) |
 | `vies` | oui | il reste exactement `n` vies |
 
 Effets (`alors`) :
@@ -129,6 +129,7 @@ Effets (`alors`) :
 | `ennemi+1`, `objet+1`, `ennemis-vite` | plus d'ennemis, plus d'objets, ennemis plus rapides |
 | `boss` | le boss arrive (il faut un `boss` avec une image) |
 | `niveau-suivant`, `gagne`, `perdu` | fin du niveau ou de la partie |
+| `recommence` | le héros éclate et le niveau recommence depuis le départ (score du début du niveau, sans perdre de vie) |
 
 Un module maison peut ajouter des conditions et des effets (voir `MODULES.md`).
 
@@ -206,7 +207,7 @@ Le score et les vies passent d'un niveau à l'autre. `decor` et `musique` d'un n
 
 `titre: null` = pas d'écran titre dans l'éditeur (le jeu téléchargé en a toujours un). Touches : **Entrée** pour commencer, **P** ou Échap pause, **M** couper le son, **Espace** rejouer.
 
-`hud` : les icônes du score et des vies, ex. `{ "score": "🍌", "vies": "💚" }`.
+`hud` : ce qui s'affiche en haut de l'écran. `score` et `vies` : leur icône (ex. `{ "score": "🍌", "vies": "💚" }`), ou `false` pour les cacher. `morts` : un compteur de morts (`true` pour 💀, ou une autre icône), utile avec l'effet `recommence`.
 
 ## Effets et ambiance
 
