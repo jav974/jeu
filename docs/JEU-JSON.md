@@ -137,10 +137,10 @@ Un module maison peut ajouter des conditions et des effets (voir `MODULES.md`).
 ```json
 "reglages": { "vitesse": 5, "vitesseEnnemis": 4, "nbObjets": 3, "nbEnnemis": 2, "vies": 3,
               "tailleHeros": 26, "tailleObjets": 12, "tailleEnnemis": 20, "saut": 5, "gravite": 5,
-              "pvEnnemis": 1, "chrono": 0 }
+              "pvEnnemis": 1, "chrono": 0, "vitesseMarche": 5 }
 ```
 
-Vitesses, saut et gravité : 1 à 10. Tailles : hauteur en % de l'écran. `nbObjets` / `nbEnnemis` : seulement sans niveau (avec une carte, ce sont les `o` et `e` qui comptent). `chrono` : secondes (0 = pas de chrono).
+Vitesses, saut et gravité : 1 à 10. `vitesseMarche` (1 à 10, défaut 5) : vitesse à laquelle les images de marche du héros s'enchaînent. Tailles : hauteur en % de l'écran. `nbObjets` / `nbEnnemis` : seulement sans niveau (avec une carte, ce sont les `o` et `e` qui comptent). `chrono` : secondes (0 = pas de chrono).
 
 ## Le combat
 

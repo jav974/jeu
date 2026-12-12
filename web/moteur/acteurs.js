@@ -64,7 +64,7 @@
       this.t += dt;
       if (this.moving) {
         this.walk += dt; this.frameClock += dt;
-        if (this.imgs.length > 1 && this.frameClock > .12) { this.frame++; this.frameClock = 0; }
+        if (this.imgs.length > 1 && this.frameClock > (this.frameTime || .12)) { this.frame++; this.frameClock = 0; }
       } else { this.walk = 0; if (this.imgs.length > 1 && this.role === "heros") this.frame = 0; }
       if (this.inv > 0) this.inv -= dt;
       if (this.attackT > 0) this.attackT -= dt;

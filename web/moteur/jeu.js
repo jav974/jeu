@@ -16,7 +16,7 @@
       { si: "touche-ennemi", alors: ["vie-1", "son", "tremble"] },
       { si: "score", n: 10, alors: ["gagne"] },
     ],
-    reglages: { vitesse: 5, vitesseEnnemis: 4, nbObjets: 3, nbEnnemis: 2, vies: 3, tailleHeros: 26, tailleObjets: 12, tailleEnnemis: 20, saut: 5, pvEnnemis: 1, chrono: 0, gravite: 5 },
+    reglages: { vitesse: 5, vitesseEnnemis: 4, nbObjets: 3, nbEnnemis: 2, vies: 3, tailleHeros: 26, tailleObjets: 12, tailleEnnemis: 20, saut: 5, pvEnnemis: 1, chrono: 0, gravite: 5, vitesseMarche: 5 },
     sons: {},
     style: { mode: "dessin", px: 6, palette: "dessin", contour: true },
     combat: { arme: "aucune", degats: 1, cadence: 5, portee: 5, projectile: null, couleur: "#ff7b00", epee: null, ennemisTirent: false, projectileEnnemi: null },
@@ -272,6 +272,7 @@
     updateHero(dt) {
       const R = this.R, hero = this.hero;
       const speed = (70 + R.vitesse * 42) * this.speedMul;
+      hero.frameTime = .6 / (R.vitesseMarche || 5); // vitesse de l'animation de marche
       const dx = this.key("ArrowRight", "KeyD") - this.key("ArrowLeft", "KeyA", "KeyQ");
       if (dx) hero.facing = dx;
       if (this.plat) {

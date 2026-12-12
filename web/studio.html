@@ -57,20 +57,41 @@
   .rolebtns button.done { background: #ebfbee; border-color: var(--green); }
   #remplacer { width: 100%; margin-top: 8px; }
   /* animation */
-  .animrow { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: start; }
-  #pvAnim { width: 170px; height: 170px; border-radius: 12px; border: 1px solid var(--line); display: block; }
-  .frames { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; min-height: 120px; align-items: flex-start; }
-  .frames .empty { color: var(--muted); font-size: 14px; align-self: center; padding: 0 6px; }
-  .frame { flex: none; width: 92px; display: flex; flex-direction: column; gap: 3px; }
-  .frame .thumb { width: 92px; cursor: pointer; }
-  .frame .thumb canvas { width: 100%; height: 100%; }
-  .frame .thumb .num { position: absolute; top: 2px; left: 5px; font-size: 12px; font-weight: 800; color: var(--muted); }
-  .frame.playing .thumb { border-color: var(--line); }
-  .frame.editing .thumb { border-color: var(--accent); }
-  .frame .b { display: flex; gap: 2px; } .frame .b button { flex: 1; padding: 2px 0; font-size: 12px; }
-  .animbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
-  .use { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
-  .use b { font-size: 14px; margin-right: 4px; }
+  .animtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .animtabs button { border-radius: 999px; }
+  .animtabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .animtabs .n { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: rgba(0,0,0,.08); font-size: 12px; }
+  .animtabs button.on .n { background: rgba(255,255,255,.3); }
+  #animAide { margin: 0 0 10px; }
+  .animrow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .pvbox { position: relative; }
+  #pvAnim { width: 200px; height: 200px; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  #pvLegende { text-align: center; font-size: 13px; color: var(--muted); margin-top: 4px; min-height: 18px; }
+  #playPause { position: absolute; right: 6px; top: 6px; padding: 2px 8px; }
+  .frames { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; align-items: stretch; min-height: 150px; }
+  .frames.dropzone { outline: 3px dashed var(--accent); outline-offset: 2px; border-radius: 12px; }
+  .frame { flex: none; width: 104px; display: flex; flex-direction: column; gap: 4px; cursor: grab; }
+  .frame.dragging { opacity: .35; }
+  .frame .thumb { width: 104px; background-color: #fff; }
+  .frame .thumb > canvas { width: 100%; height: 100%; }
+  .frame .num { position: absolute; top: 3px; left: 6px; font-size: 13px; font-weight: 800; color: var(--muted); }
+  .frame.playing .thumb { border-color: #ffc078; }
+  .frame.sel .thumb { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .frame.retouche .thumb::after { content: "✏️ en retouche"; position: absolute; inset: auto 0 0 0; background: var(--accent); color: #fff; font-size: 11px; text-align: center; border-radius: 0 0 8px 8px; }
+  .frame .b { display: flex; gap: 3px; } .frame .b button { flex: 1; padding: 3px 0; font-size: 13px; }
+  .frame.insert-before { box-shadow: -6px 0 0 -2px var(--accent); }
+  .add { flex: none; width: 150px; border: 2px dashed var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; justify-content: center; background: rgba(255,255,255,.5); }
+  .add b { font-size: 14px; text-align: center; }
+  .add button { font-size: 13px; padding: 5px 6px; text-align: left; }
+  #vitesseRow { margin-top: 6px; display: flex; align-items: center; gap: 10px; }
+  #vitesseRow label { white-space: nowrap; } #vitesseRow input { width: 200px; flex: none; }
+  #vitesseRow[hidden] { display: none; }
+  #retouche { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--accent-soft); border: 2px solid var(--accent); font-weight: 700; }
+  #retouche[hidden] { display: none; }
+  #retouche span { flex: 1; min-width: 200px; }
+  #pickBanner { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--accent-soft); border: 2px solid var(--accent); font-weight: 700; font-size: 14px; }
+  #pickBanner[hidden] { display: none; }
+  body.picking #lib .thumb { outline: 2px dashed var(--accent); outline-offset: -2px; }
   .drop { position: fixed; inset: 0; background: rgba(232, 89, 12, .12); border: 4px dashed var(--accent); display: none; place-items: center;
           font-size: 28px; font-weight: 800; color: var(--accent); z-index: 25; }
   body.dragging .drop { display: grid; }
@@ -95,6 +116,7 @@
       <h2>🖍️ Mes dessins <span class="right hint" id="libCount"></span></h2>
       <div class="upload"><button id="pick">📂 Ajouter un dessin</button></div>
       <input id="file" type="file" accept="image/*,.heic,.heif" hidden>
+      <div id="pickBanner" hidden><span></span><button id="pickFin">✅ J'ai fini</button></div>
       <div id="lib"></div>
       <div class="hint" style="margin-top:8px">Clique sur un dessin pour le mettre sur l'établi. Tu peux aussi glisser une image sur la page.</div>
     </section>
@@ -104,6 +126,7 @@
     <section class="card bench">
       <h2>🧑‍🎨 L'établi <span id="taille"></span>
         <span class="right"><button id="undo" title="Annuler (Ctrl+Z)">↩️ Annuler</button> <button id="redo" title="Refaire">↪️ Refaire</button> <button id="debut" title="Revenir au dessin du début">⏮️ Comme au début</button></span></h2>
+      <div id="retouche" hidden><span></span><button id="retoucheOk" class="primary">✅ Remettre dans l'animation</button><button id="retoucheNon">✖️ Laisser tomber</button></div>
       <div class="stage checker" id="stageBox"><canvas id="stage"></canvas><div id="empty">👈 Choisis un dessin à gauche</div></div>
       <div class="strip">
         <figure><canvas id="pvRepos"></canvas><figcaption>😌 Au repos</figcaption></figure>
@@ -116,27 +139,22 @@
     </section>
 
     <section class="card anim">
-      <h2>🎞️ Animation <span class="right hint" id="animCount"></span></h2>
+      <h2>🎞️ Les animations du héros</h2>
+      <div class="animtabs" id="animTabs">
+        <button data-k="marche">🚶 Marche <span class="n"></span></button>
+        <button data-k="attaque">⚔️ Attaque <span class="n"></span></button>
+        <button data-k="saut">🦘 Saut <span class="n"></span></button>
+        <button data-k="touche">🤕 Touché <span class="n"></span></button>
+      </div>
+      <p class="hint" id="animAide"></p>
       <div class="animrow">
-        <canvas id="pvAnim" class="checker"></canvas>
+        <div class="pvbox"><canvas id="pvAnim"></canvas><button id="playPause" title="Pause / lecture">⏸️</button><div id="pvLegende"></div></div>
         <div>
           <div class="frames" id="frames"></div>
-          <div class="animbtns">
-            <button id="addFrame" class="primary">➕ Ajouter le dessin de l'établi</button>
-            <button id="replaceFrame" hidden>♻️ Mettre à jour l'image</button>
-            <select id="reprendre" aria-label="Reprendre une animation du jeu"><option value="">📥 Reprendre une animation…</option></select>
-          </div>
-          <div class="row" style="margin-top:8px"><label>⏩ Vitesse</label><input type="range" id="fps" min="1" max="15" value="8"><output id="fpsOut">8</output></div>
+          <div class="row" id="vitesseRow"><label>⏩ Vitesse de la marche</label><input type="range" id="fps" min="1" max="10" value="5"><output id="fpsOut">5</output></div>
         </div>
       </div>
-      <div class="use">
-        <b>Utiliser ces images pour :</b>
-        <button data-anim="marche">🚶 La marche du héros</button>
-        <button data-anim="attaque">⚔️ L'attaque</button>
-        <button data-anim="saut">🦘 Le saut</button>
-        <button data-anim="touche">🤕 Touché</button>
-      </div>
-      <div class="hint" style="margin-top:6px">Astuce : dessine ton héros 2 fois avec les jambes un peu différentes → il marche pour de vrai ! Pour le saut : 1ʳᵉ image = il monte, 2ᵉ = il descend.</div>
+      <div class="hint" style="margin-top:6px">Clique sur une image pour la voir · glisse-la pour changer l'ordre · ✏️ pour la retoucher sur l'établi. Tout est enregistré dans ton jeu tout de suite.</div>
     </section>
   </div>
 
@@ -255,12 +273,13 @@ function changed() {
   $("#undo").disabled = hi <= 0; $("#redo").disabled = hi >= hist.length - 1; $("#debut").disabled = !hist.length || cur() === hist[0];
   const c = shown(); $("#taille").textContent = c ? `${c.width} × ${c.height}` : "";
   $("#empty").hidden = !!c;
-  for (const b of $$("[data-act], [data-tool], #save, #variantes, #addFrame")) b.disabled = !c;
+  for (const b of $$("[data-act], [data-tool], #save, #variantes")) b.disabled = !c;
+  const ab = document.querySelector('.add [data-a="etabli"]'); if (ab) ab.disabled = !c;
   requestDraw();
 }
 function openCanvas(c, src) {
   hist = [c]; hi = 0; clean = src.src ? c : null; source = src; if (src.src) urlOf.set(c, src.src);
-  frameEdit = null; selectTool(null); $("#nom").value = niceName(src.name || src.src || "perso");
+  if (retouche) { retouche = null; renderRetouche(); } selectTool(null); $("#nom").value = niceName(src.name || src.src || "perso");
   $("#roles").hidden = true; changed(); renderLibrary(); renderFrames();
 }
 async function openSrc(src, name, ask = true) {
@@ -495,14 +514,6 @@ function drawActor(c, t, kind) {
   ombre(g, x, y, aw, ah);
   g.save(); g.translate(x, y - bob); g.rotate(rot); g.scale(sx, sy); g.drawImage(im, -aw / 2, -ah, aw, ah); g.restore();
 }
-function drawAnim(t) {
-  const c = $("#pvAnim"), { g, w, h } = fitCanvas(c);
-  if (!frames.length) { g.fillStyle = "#7a7064"; g.font = "14px ui-rounded, system-ui"; g.textAlign = "center"; g.fillText("ajoute des images →", w / 2, h / 2); return; }
-  const i = Math.floor(t * fps) % frames.length, im = frames[i].c;
-  let ah = h * .8, aw = ah * im.width / im.height; if (aw > w * .9) { aw = w * .9; ah = aw * im.height / im.width; }
-  g.drawImage(im, (w - aw) / 2, h * .92 - ah, aw, ah); // comme dans le jeu : toutes les images à la même hauteur
-  $$(".frame").forEach((f, j) => f.classList.toggle("playing", j === i));
-}
 function loop(ms) {
   const t = ms / 1000;
   drawActor($("#pvRepos"), t, "repos"); drawActor($("#pvMarche"), t, "marche"); drawActor($("#pvPixel"), t, "pixel"); drawAnim(t);
@@ -602,64 +613,181 @@ $("#remplacer").onclick = async () => { // le dessin d'origine est remplacé par
   toast("🔁 C'est fait : le nouveau dessin remplace l'ancien partout dans le jeu !", 4000);
 };
 
-/* ================================================================== animation */
-let frames = [], fps = 8, frameEdit = null; // frames : [{ c, url }]
-const ANIMS = { marche: "la marche du héros", attaque: "l'attaque", saut: "le saut", touche: "le héros touché" };
+/* ================================================================== animations du héros
+   Ce qu'on voit dans la bande, c'est ce qu'il y a dans le jeu : chaque changement est enregistré. */
+const ANIMS = {
+  marche: { titre: "la marche", aide: "Les images s'enchaînent quand ton héros marche. La 1ʳᵉ, c'est aussi quand il ne bouge pas." },
+  attaque: { titre: "l'attaque", aide: "Les images défilent très vite quand il attaque (touche X). 2 ou 3 images suffisent." },
+  saut: { titre: "le saut", aide: "1ʳᵉ image : il monte. 2ᵉ image : il redescend." },
+  touche: { titre: "touché", aide: "L'image quand un ennemi le touche." },
+};
+let animK = "marche", frames = [], selFrame = null, pause = false, retouche = null, picking = false, chargement = 0;
+const listeDe = k => (k === "marche" ? jeu.heros : jeu.animations[k]) || [];
+async function chargerAnim() { // les images de l'animation choisie, depuis le jeu
+  const k = animK, list = listeDe(k).filter(u => typeof u === "string"), n = ++chargement, out = [];
+  for (const u of list) { try { out.push({ c: await loadImg(u), url: u }); } catch { /* image introuvable : ignorée */ } }
+  if (n !== chargement || k !== animK) return;
+  frames = out; selFrame = null; renderFrames();
+}
+function renderTabs() {
+  $$("#animTabs button").forEach(b => { b.classList.toggle("on", b.dataset.k === animK); b.querySelector(".n").textContent = listeDe(b.dataset.k).length; });
+  $("#animAide").textContent = ANIMS[animK].aide;
+  $("#vitesseRow").hidden = animK !== "marche";
+  $("#fps").value = jeu.reglages.vitesseMarche || 5; $("#fpsOut").textContent = $("#fps").value;
+}
+$$("#animTabs button").forEach(b => b.onclick = () => { if (animK === b.dataset.k) return; animK = b.dataset.k; frames = []; finPick(); renderFrames(); chargerAnim(); });
+
 function renderFrames() {
+  renderTabs();
   const el = $("#frames"); el.innerHTML = "";
-  if (!frames.length) el.innerHTML = `<span class="empty">Pas encore d'image. Mets un dessin sur l'établi puis clique sur ➕.</span>`;
   frames.forEach((f, i) => {
-    const d = document.createElement("div"); d.className = "frame" + (i === frameEdit ? " editing" : "");
-    d.innerHTML = `<div class="thumb" title="Le retoucher sur l'établi"><span class="num">${i + 1}</span></div><div class="b"><button data-m="-1" title="Avant"${i ? "" : " disabled"}>◀</button><button data-x title="Enlever">✖</button><button data-m="1" title="Après"${i < frames.length - 1 ? "" : " disabled"}>▶</button></div>`;
-    d.querySelector(".thumb").appendChild(thumbCanvas(f.c, 92));
-    d.querySelector(".thumb").onclick = () => {
-      if (dirty() && !confirm("Mettre cette image sur l'établi ? Les changements que tu n'as pas enregistrés seront perdus.")) return;
-      openCanvas(f.c, { src: f.url, name: $("#nom").value }); frameEdit = i; renderFrames();
+    const d = document.createElement("div");
+    d.className = "frame" + (i === selFrame ? " sel" : "") + (retouche && retouche.k === animK && retouche.frame === f ? " retouche" : "");
+    d.draggable = true;
+    const seul = animK === "marche" && frames.length === 1;
+    d.innerHTML = `<div class="thumb" title="Voir cette image"><span class="num">${i + 1}</span></div>
+      <div class="b"><button data-a="retoucher" title="La retoucher sur l'établi">✏️</button><button data-a="copier" title="Une copie juste après (pour la changer un peu)">📄</button><button data-a="enlever" title="${seul ? "Ton héros a besoin d'au moins une image" : "L'enlever"}"${seul ? " disabled" : ""}>✖</button></div>`;
+    d.querySelector(".thumb").appendChild(thumbCanvas(f.c, 104));
+    d.querySelector(".thumb").onclick = () => { selFrame = selFrame === i ? null : i; renderFrames(); };
+    d.querySelector('[data-a="retoucher"]').onclick = () => retoucher(i);
+    d.querySelector('[data-a="copier"]').onclick = () => { frames.splice(i + 1, 0, { c: f.c, url: f.url }); selFrame = i + 1; sauverAnim(); };
+    d.querySelector('[data-a="enlever"]').onclick = () => {
+      frames.splice(i, 1); if (selFrame !== null && selFrame >= frames.length) selFrame = null;
+      if (retouche && retouche.frame === f) { retouche = null; renderRetouche(); }
+      sauverAnim();
     };
-    d.querySelector("[data-x]").onclick = () => { frames.splice(i, 1); if (frameEdit === i) frameEdit = null; else if (frameEdit > i) frameEdit--; renderFrames(); };
-    d.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
-      const j = i + +b.dataset.m; [frames[i], frames[j]] = [frames[j], frames[i]];
-      if (frameEdit === i) frameEdit = j; else if (frameEdit === j) frameEdit = i; renderFrames();
-    });
+    d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/d2j-frame", String(i)); e.dataTransfer.effectAllowed = "move"; d.classList.add("dragging"); });
+    d.addEventListener("dragend", () => d.classList.remove("dragging"));
     el.appendChild(d);
   });
-  $("#animCount").textContent = frames.length ? `${frames.length} image${frames.length > 1 ? "s" : ""}` : "";
-  $("#replaceFrame").hidden = frameEdit === null; $("#replaceFrame").textContent = `♻️ Mettre à jour l'image ${frameEdit + 1}`;
-  $$("[data-anim]").forEach(b => b.disabled = !frames.length);
-  renderReprendre();
+  const add = document.createElement("div"); add.className = "add";
+  add.innerHTML = `<b>➕ Ajouter une image</b>
+    <button data-a="etabli"${cur() ? "" : ` disabled title="L'établi est vide"`}>🧑‍🎨 Le dessin de l'établi</button>
+    <button data-a="choisir">🖍️ Un de mes dessins</button>
+    ${frames.length ? `<button data-a="copie">📄 Copie de la dernière</button>` : ""}`;
+  add.querySelector('[data-a="etabli"]').onclick = () => { const c = cur(); if (c) ajouterImage({ c, url: urlOf.get(c) || null }); };
+  add.querySelector('[data-a="choisir"]').onclick = debutPick;
+  const cp = add.querySelector('[data-a="copie"]'); if (cp) cp.onclick = () => { const f = frames[frames.length - 1]; ajouterImage({ c: f.c, url: f.url }); };
+  el.appendChild(add);
 }
-$("#addFrame").onclick = () => {
-  const c = cur(); if (!c) return;
-  frames.push({ c, url: urlOf.get(c) || null }); frameEdit = null; renderFrames();
-  toast(frames.length === 1 ? "🎞️ Image 1 ajoutée. Change un peu le dessin (ou ouvre-en un autre) et ajoute l'image 2 !" : `🎞️ Image ${frames.length} ajoutée`);
-};
-$("#replaceFrame").onclick = () => { const c = cur(); if (frameEdit === null || !c) return; frames[frameEdit] = { c, url: urlOf.get(c) || null }; toast(`♻️ Image ${frameEdit + 1} mise à jour`); frameEdit = null; renderFrames(); };
-$("#fps").oninput = e => { fps = +e.target.value; $("#fpsOut").textContent = fps; };
-$$("[data-anim]").forEach(b => b.onclick = async () => {
-  const k = b.dataset.anim; if (!frames.length) return toast("Ajoute d'abord des images avec ➕.");
-  b.disabled = true;
-  try {
-    const nom = $("#nom").value || "perso", urls = [];
-    for (const [i, f] of frames.entries()) { f.url = f.url || await envoyer(f.c, `${nom}-${k}-${i + 1}`); urls.push(f.url); }
-    if (k === "marche") jeu.heros = urls; else jeu.animations[k] = urls;
-    await D2Web.enregistrer(jeu); renderLibrary(); renderReprendre(); if (dernier) renderRoleButtons();
-    toast(`✅ Ces ${urls.length} image${urls.length > 1 ? "s" : ""} font maintenant ${ANIMS[k]} !` + (k === "marche" && urls.length < 2 ? " (avec 2 images ou plus, il bouge vraiment)" : ""), 4000);
-  } catch (e) { toast("😕 " + e.message, 5000); }
-  finally { b.disabled = false; }
+
+// déposer dans la bande : une image de la bande (changer l'ordre) ou un dessin de la bibliothèque (l'ajouter)
+const framesEl = $("#frames");
+const nettoyerDrop = () => { framesEl.classList.remove("dropzone"); framesEl.querySelectorAll(".insert-before").forEach(c => c.classList.remove("insert-before")); };
+const notreDrag = e => e.dataTransfer.types.includes("text/d2j-frame") || e.dataTransfer.types.includes("text/d2j-src");
+function placeDrop(e) {
+  const cards = [...framesEl.querySelectorAll(".frame")]; cards.forEach(c => c.classList.remove("insert-before"));
+  const at = cards.findIndex(c => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+  if (at >= 0) cards[at].classList.add("insert-before");
+  return at < 0 ? frames.length : at;
+}
+framesEl.addEventListener("dragover", e => { if (!notreDrag(e)) return; e.preventDefault(); e.stopPropagation(); framesEl.classList.add("dropzone"); placeDrop(e); });
+framesEl.addEventListener("dragleave", e => { if (!framesEl.contains(e.relatedTarget)) nettoyerDrop(); });
+framesEl.addEventListener("drop", async e => {
+  if (!notreDrag(e)) return;
+  e.preventDefault(); e.stopPropagation(); const at = placeDrop(e); nettoyerDrop();
+  if (e.dataTransfer.types.includes("text/d2j-frame")) {
+    const from = +e.dataTransfer.getData("text/d2j-frame"), to = at > from ? at - 1 : at; if (to === from) return;
+    const [f] = frames.splice(from, 1); frames.splice(to, 0, f); selFrame = null; sauverAnim();
+  } else {
+    const src = e.dataTransfer.getData("text/d2j-src");
+    try { await ajouterImage({ c: await loadImg(src), url: src }, at); } catch (err) { toast("😕 " + err.message, 4000); }
+  }
 });
-function renderReprendre() { // reprendre une animation déjà dans le jeu pour la modifier
-  const s = $("#reprendre"), have = { marche: jeu.heros, attaque: jeu.animations.attaque, saut: jeu.animations.saut, touche: jeu.animations.touche };
-  s.innerHTML = `<option value="">📥 Reprendre une animation…</option>` + Object.entries(have).filter(([, l]) => l && l.length).map(([k, l]) => `<option value="${k}">${ANIMS[k]} (${l.length})</option>`).join("");
-  s.hidden = s.options.length < 2;
+
+async function ajouterImage(f, at = frames.length) {
+  frames.splice(at, 0, f); selFrame = null; await sauverAnim();
+  toast(`🎞️ Image ${at + 1} ajoutée à ${ANIMS[animK].titre}`);
 }
-$("#reprendre").onchange = async e => {
-  const k = e.target.value; e.target.value = ""; if (!k) return;
-  const list = k === "marche" ? jeu.heros : jeu.animations[k];
-  try {
-    frames = await Promise.all(list.map(async u => { const c = fromImage(await loadImg(u)); urlOf.set(c, u); return { c, url: u }; }));
-    frameEdit = null; renderFrames(); toast(`📥 ${ANIMS[k]} : ${frames.length} image${frames.length > 1 ? "s" : ""}`);
-  } catch (err) { toast("😕 " + err.message, 4000); }
+let sauveEnCours = Promise.resolve();
+function sauverAnim() { // envoie les images nouvelles, puis enregistre la liste dans le jeu
+  renderFrames();
+  const k = animK, liste = frames.slice();
+  sauveEnCours = sauveEnCours.then(async () => {
+    try {
+      const base = niceName(listeDe("marche")[0] || "heros").replace(/-(marche|attaque|saut|touche)-\d+(-\d+)?$/, "") || "heros", urls = [];
+      for (const [i, f] of liste.entries()) { if (!f.url) f.url = await envoyer(f.c, `${base}-${k}-${i + 1}`); urls.push(f.url); }
+      if (k === "marche") { if (!urls.length) return; jeu.heros = urls; } else jeu.animations[k] = urls;
+      await D2Web.enregistrer(jeu); renderTabs(); renderLibrary(); if (dernier) renderRoleButtons();
+      if (k === "marche") chargerHeros();
+    } catch (e) { toast("😕 " + e.message, 5000); }
+  });
+  return sauveEnCours;
+}
+$("#fps").oninput = e => { $("#fpsOut").textContent = e.target.value; jeu.reglages.vitesseMarche = +e.target.value; D2Web.enregistrer(jeu); };
+$("#playPause").onclick = () => { pause = !pause; $("#playPause").textContent = pause ? "▶️" : "⏸️"; };
+
+// retoucher une image : elle va sur l'établi, avec un bandeau pour la remettre dans l'animation
+function retoucher(i) {
+  const f = frames[i];
+  if (dirty() && !(retouche && cur() === retouche.depart) && !confirm("Mettre cette image sur l'établi ? Les changements de l'établi que tu n'as pas enregistrés seront perdus.")) return;
+  const c = f.c instanceof HTMLCanvasElement ? f.c : fromImage(f.c);
+  openCanvas(c, { src: f.url, name: niceName(f.url || "perso") });
+  retouche = { k: animK, frame: f, depart: c }; selFrame = i; renderRetouche(); renderFrames();
+  $("#retouche").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function renderRetouche() {
+  $("#retouche").hidden = !retouche;
+  if (!retouche) return;
+  const i = frames.indexOf(retouche.frame);
+  $("#retouche span").textContent = `✏️ Tu retouches l'image ${i >= 0 ? i + 1 : ""} de ${ANIMS[retouche.k].titre}. Utilise les outils, puis :`;
+}
+function finRetouche() { retouche = null; renderRetouche(); renderFrames(); }
+$("#retoucheOk").onclick = async () => {
+  const r = retouche, c = cur(); if (!r || !c) return;
+  if (c === r.depart) { finRetouche(); toast("Rien n'a changé 🙂"); return; }
+  if (animK !== r.k) { toast(`Retourne sur l'onglet de ${ANIMS[r.k].titre} pour la remettre.`); return; }
+  const i = frames.indexOf(r.frame); if (i < 0) { finRetouche(); return; }
+  frames[i] = { c, url: urlOf.get(c) || null };
+  retouche = null; renderRetouche(); await sauverAnim(); clean = cur(); changed();
+  toast(`✅ Image ${i + 1} mise à jour dans ${ANIMS[r.k].titre}`);
 };
+$("#retoucheNon").onclick = finRetouche;
+
+// choisir des dessins dans la bibliothèque
+function debutPick() {
+  picking = true; document.body.classList.add("picking"); $("#pickBanner").hidden = false;
+  $("#pickBanner span").textContent = `👆 Clique sur des dessins pour les ajouter à ${ANIMS[animK].titre}`;
+  $("#pickBanner").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function finPick() { picking = false; document.body.classList.remove("picking"); $("#pickBanner").hidden = true; }
+$("#pickFin").onclick = finPick;
+addEventListener("keydown", e => { if (e.key === "Escape" && picking) finPick(); });
+
+// l'aperçu : le héros fait l'action, comme dans le jeu
+let heroImg = null; // le dessin normal du héros (quand il ne fait pas l'action)
+async function chargerHeros() { const u = jeu.heros[0]; heroImg = null; if (u) try { heroImg = await loadImg(u); } catch {} }
+function drawAnim(t) {
+  const c = $("#pvAnim"), marche = animK === "marche" && !pause && selFrame === null && frames.length;
+  const { g, w, h, groundY } = scene(c, t, marche ? "marche" : "");
+  const repos = frames.length && animK === "marche" ? frames[0].c : heroImg;
+  const leg = s => { const el = $("#pvLegende"); if (el.textContent !== s) el.textContent = s; };
+  const put = (im, dy = 0, rot = 0, dx = 0, alpha = 1) => {
+    if (!im) return; let ah = h * .62, aw = ah * im.width / im.height; if (aw > w * .8) { aw = w * .8; ah = aw * im.height / im.width; }
+    ombre(g, w / 2 + dx, groundY, aw, ah); g.save(); g.globalAlpha = alpha; g.translate(w / 2 + dx, groundY - dy); g.rotate(rot); g.drawImage(im, -aw / 2, -ah, aw, ah); g.restore();
+  };
+  let playing = -1;
+  if (selFrame !== null && frames[selFrame]) { put(frames[selFrame].c); leg(`image ${selFrame + 1} · reclique dessus pour relancer`); }
+  else if (!frames.length) { put(repos); leg(animK === "marche" ? "pas encore d'image" : "pas d'image : il garde son dessin normal"); }
+  else if (pause) { put(frames[0].c); leg("en pause"); }
+  else if (animK === "marche") {
+    const ft = .6 / (jeu.reglages.vitesseMarche || 5), i = Math.floor(t / ft) % frames.length, p = t * 11;
+    playing = i; put(frames[i].c, Math.abs(Math.sin(p)) * h * .03, Math.sin(p) * (frames.length > 1 ? .05 : .09)); leg("il marche");
+  } else if (animK === "attaque") { // pose, puis les images de l'attaque (au ralenti pour bien les voir)
+    const u = t % 1.4, dur = Math.max(.45, frames.length * .15);
+    if (u < dur) { playing = Math.min(frames.length - 1, Math.floor(u / dur * frames.length)); put(frames[playing].c); } else put(repos);
+    leg("il attaque (au ralenti)");
+  } else if (animK === "saut") {
+    const u = t % 1.5, air = 1.05;
+    if (u < air) { const k = u / air; playing = k < .5 || frames.length < 2 ? 0 : 1; put(frames[playing].c, Math.sin(k * Math.PI) * h * .28); leg(playing ? "il redescend" : "il monte"); }
+    else { put(repos); leg("il saute"); }
+  } else { // touché : il recule en clignotant
+    const u = t % 1.8;
+    if (u > .6 && u < 1.4) { playing = 0; put(frames[0].c, 0, -.12, -(u - .6) * 30, Math.floor(u * 12) % 2 ? .45 : 1); } else put(repos);
+    leg("un ennemi le touche");
+  }
+  $$(".frame").forEach((f, j) => f.classList.toggle("playing", j === playing));
+}
 
 /* ================================================================== bibliothèque */
 function addToLibrary(src, name, kind = "sprite", group = "out", isNew = false, first = false) {
@@ -689,7 +817,11 @@ function renderLibrary() {
       d.className = "thumb" + (item.kind === "decor" ? " decor" : "") + (item.isNew ? " new" : "") + (item.src === source.src ? " sel" : "");
       d.title = item.name; d.innerHTML = `<img src="${item.src}" alt="" loading="lazy">`; d.dataset.src = item.src;
       const r = roleOf(item.src); if (r) d.insertAdjacentHTML("beforeend", `<span class="badge">${r}</span>`);
-      d.onclick = () => openSrc(item.src, item.name);
+      d.onclick = async () => {
+        if (!picking) return openSrc(item.src, item.name);
+        try { await ajouterImage({ c: await loadImg(item.src), url: item.src }); } catch (e) { toast("😕 " + e.message, 4000); }
+      };
+      d.draggable = true; d.addEventListener("dragstart", e => { e.dataTransfer.setData("text/d2j-src", item.src); e.dataTransfer.effectAllowed = "copy"; });
       grid.appendChild(d); item.isNew = false;
     }
     el.appendChild(grid);
@@ -743,7 +875,7 @@ addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.ret
   catch (e) { document.body.innerHTML = `<div class="nope"><h2>😕 Ce jeu ne s'ouvre pas</h2><p>${e.message}</p></div>`; return; }
   D2Web.nav($("#tabs")); D2Web.choixDuJeu($("#jeu"));
   Object.assign(PIX, { px: jeu.style.px || 6, palette: jeu.style.palette || "dessin", contour: jeu.style.contour !== false });
-  renderPixControls(); renderSwatches(); syncOutputs(); renderFrames(); changed();
+  renderPixControls(); renderSwatches(); syncOutputs(); renderFrames(); changed(); chargerHeros(); chargerAnim();
   for (const it of await D2Web.imagesDuJeu()) addToLibrary(it.src, it.name, it.kind, "jeu");
   addUsed();
   for (const it of await D2Web.bibliotheque()) addToLibrary(it.src, it.name, it.kind, "out");
@@ -752,7 +884,7 @@ addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.ret
   if (first) await openSrc(first, first, false);
   requestAnimationFrame(loop);
   // Claude (ou une autre page) a modifié jeu.json : on suit, sans toucher à l'établi
-  D2Web.quandChange(s => { jeu = s; addUsed(); renderLibrary(); renderReprendre(); renderRoleButtons(); toast("🔄 Le jeu a été mis à jour"); });
+  D2Web.quandChange(s => { jeu = s; addUsed(); renderLibrary(); renderRoleButtons(); chargerHeros(); if (!retouche) chargerAnim(); else renderTabs(); toast("🔄 Le jeu a été mis à jour"); });
 })();
 </script>
 </body>
