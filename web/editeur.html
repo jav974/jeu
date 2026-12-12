@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dessin2jeu · l'éditeur de jeu</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎨%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f1e7; --panel: #fffdf8; --ink: #2b2620; --muted: #7a7064; --line: #e4dccd;
+    --accent: #e8590c; --accent-soft: #ffe8d6; --green: #2f9e44; --red: #e03131; --blue: #1971c2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  button, select, input { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; flex-wrap: wrap; }
+  header .logo { font-weight: 800; font-size: 18px; }
+  header input#titre { font-size: 18px; font-weight: 700; border: 1px dashed transparent; background: transparent; border-radius: 8px; padding: 4px 8px; width: 280px; }
+  header input#titre:hover, header input#titre:focus { border-color: var(--line); background: #fff; outline: none; }
+  .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; border-radius: 9px; padding: 6px 12px; background: transparent; }
+  .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 16px; padding: 0 20px 20px; }
+  canvas { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 16px; background: #fff;
+           box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(60, 40, 10, .10); outline: none; }
+  canvas:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+  .keys { margin: 8px 2px 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+  kbd { font: 12px ui-monospace, monospace; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  section.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  section.card h2 .right { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  aside { max-height: calc(100vh - 70px); overflow: auto; position: sticky; top: 10px; padding-right: 2px; }
+  .hint { color: var(--muted); font-size: 13px; }
+  /* bibliothèque */
+  .lib { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .thumb { aspect-ratio: 1; border: 2px solid transparent; border-radius: 10px; cursor: pointer; padding: 3px; position: relative;
+           background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; min-width: 0; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .thumb.decor img { object-fit: cover; }
+  .thumb:hover { border-color: var(--line); }
+  .thumb.new { animation: pop .6s ease; border-color: var(--green); }
+  .thumb .badge { position: absolute; bottom: 2px; right: 3px; font-size: 13px; }
+  @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .upload { display: flex; gap: 8px; margin-bottom: 10px; }
+  .upload button { flex: 1; }
+  /* rôles */
+  .roles { display: grid; gap: 8px; }
+  .slot { border: 2px dashed var(--line); border-radius: 12px; padding: 8px; display: flex; align-items: center; gap: 8px; min-height: 64px; transition: .15s; }
+  .slot.over { border-color: var(--accent); background: var(--accent-soft); }
+  .slot .label { flex: 0 0 92px; font-weight: 700; font-size: 14px; }
+  .slot .label small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .slot .items { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .slot .item { width: 46px; height: 46px; position: relative; border-radius: 8px; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
+  .slot .item img { width: 100%; height: 100%; object-fit: contain; }
+  .slot .item.decor img { object-fit: cover; border-radius: 8px; }
+  .slot .item button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; background: #fff; }
+  .slot .empty { color: var(--muted); font-size: 13px; }
+  /* menu des rôles */
+  #menu { position: fixed; z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+          box-shadow: 0 10px 30px rgba(0,0,0,.15); display: none; flex-direction: column; gap: 4px; min-width: 190px; }
+  #menu.open { display: flex; }
+  #menu button { text-align: left; border: 0; }
+  #menu button:hover { background: var(--accent-soft); }
+  /* règles */
+  .rule { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); margin-bottom: 8px; }
+  .rule .q { font-weight: 800; color: var(--blue); }
+  .rule .arrow { font-weight: 800; color: var(--accent); }
+  .rule select, .rule input { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: #fff; }
+  .rule input[type=number] { width: 64px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 14px; }
+  .chip button { border: 0; background: transparent; padding: 0 5px; color: var(--muted); }
+  .rule .del { margin-left: auto; border: 0; color: var(--muted); }
+  /* réglages */
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { flex: 0 0 128px; color: var(--muted); font-size: 14px; }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .row output { width: 28px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+  .sons .row button { flex: 1; }
+  .seg.wide { display: flex; margin-bottom: 4px; } .seg.wide button { flex: 1; }
+  #pixelOpts[hidden] { display: none; }
+  #palette { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: #fff; }
+  .sons .row button.rec { background: var(--red); color: #fff; border-color: var(--red); }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px;
+           border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80vw; z-index: 30; }
+  #toast.show { opacity: .95; }
+  .drop { position: fixed; inset: 0; background: rgba(232, 89, 12, .12); border: 4px dashed var(--accent); display: none; place-items: center;
+          font-size: 28px; font-weight: 800; color: var(--accent); z-index: 25; }
+  body.dragging .drop { display: grid; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } aside { max-height: none; position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">🎨 dessin2jeu</span>
+  <input id="titre" value="Mon jeu" aria-label="Nom du jeu">
+  <div class="seg" id="type">
+    <button data-type="attrape">🎯 Attrape</button>
+    <button data-type="plateforme">🏃 Plateforme</button>
+  </div>
+  <span class="spacer"></span>
+  <button id="restart">↺ Recommencer</button>
+  <button id="export" class="primary">💾 Télécharger mon jeu</button>
+</header>
+<main>
+  <div>
+    <canvas id="game" width="960" height="540" tabindex="0"></canvas>
+    <div class="keys" id="keys"></div>
+    <section class="card">
+      <h2>📜 Les règles du jeu <span class="right"><button id="addRule">+ Nouvelle règle</button></span></h2>
+      <div id="rules"></div>
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <h2>🖍️ Mes dessins <span class="right hint" id="libCount"></span></h2>
+      <div class="upload">
+        <button id="pick">📷 Ajouter une photo de dessin</button>
+        <button id="random" title="Donner un rôle au hasard à mes dessins">🎲 Au hasard</button>
+      </div>
+      <input id="file" type="file" accept="image/*,.heic,.heif" multiple hidden>
+      <div class="lib" id="lib"></div>
+      <div class="hint" style="margin-top:8px">Clique sur un dessin pour lui donner un rôle, ou glisse-le dans une case ci-dessous.</div>
+    </section>
+    <section class="card">
+      <h2>🎭 Les rôles</h2>
+      <div class="roles" id="roles"></div>
+    </section>
+    <section class="card">
+      <h2>🎨 Style</h2>
+      <div class="seg wide" id="style">
+        <button data-mode="dessin">✏️ Dessin</button>
+        <button data-mode="pixel">👾 Pixel art</button>
+      </div>
+      <div id="pixelOpts">
+        <div class="row"><label>🔲 Taille des pixels</label><input type="range" id="px" min="3" max="16"><output id="pxOut"></output></div>
+        <div class="row"><label>🖍️ Couleurs</label><select id="palette">
+          <option value="dessin">ses couleurs</option>
+          <option value="console">console 8 bits (16 couleurs)</option>
+          <option value="gameboy">Game Boy (4 verts)</option>
+        </select></div>
+        <div class="row"><label>🖊️ Contour noir</label><input type="checkbox" id="contour"></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>🎚️ Réglages</h2>
+      <div id="sliders"></div>
+    </section>
+    <section class="card sons">
+      <h2>🎙️ Bruitages (ta voix !)</h2>
+      <div class="row"><label>Quand on attrape</label><button data-rec="miam">⏺ Enregistrer</button><button data-play="miam">▶</button><button data-clear="miam" title="Son par défaut">↺</button></div>
+      <div class="row"><label>Quand on est touché</label><button data-rec="aie">⏺ Enregistrer</button><button data-play="aie">▶</button><button data-clear="aie" title="Son par défaut">↺</button></div>
+      <div class="hint">2 secondes max. Sans enregistrement, un petit son électronique est joué.</div>
+    </section>
+  </aside>
+</main>
+<div id="menu"></div>
+<div id="toast"></div>
+<div class="drop">📷 Lâche la photo du dessin ici</div>
+
+<!-- ======================================================================= MOTEUR
+     Ce script est recopié tel quel dans le jeu téléchargé : il ne doit dépendre de rien d'autre. -->
+<script id="engine">
+"use strict";
+window.D2J = (() => {
+  const W = 960, H = 540;
+  const PLATFORMS = [ // y = dessus de la plateforme
+    { x: 0, y: H - 26, w: W, ground: true },
+    { x: 90, y: 395, w: 230 }, { x: 410, y: 320, w: 200 }, { x: 700, y: 400, w: 210 },
+    { x: 590, y: 200, w: 180 }, { x: 180, y: 215, w: 170 },
+  ];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  /* ------------------------------------------------------------- images et collisions */
+  const imgCache = new Map();
+  function loadImg(src) {
+    if (!imgCache.has(src)) imgCache.set(src, new Promise((ok, ko) => {
+      const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error("image " + src)); im.src = src;
+    }));
+    return imgCache.get(src);
+  }
+  const maskCache = new WeakMap();
+  function mask(img) { // silhouette 64 px pour des collisions au pixel près
+    if (maskCache.has(img)) return maskCache.get(img);
+    let m = null;
+    try {
+      const s = 64 / Math.max(img.naturalWidth, img.naturalHeight);
+      const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + 3] > 60 ? 1 : 0;
+      m = { w, h, a };
+    } catch { m = null; } // image « protégée » (ouverte en file://) : on prendra une ellipse
+    maskCache.set(img, m);
+    return m;
+  }
+  function solidAt(actor, px, py) {
+    const b = actor.box();
+    let u = (px - b.x) / b.w; const v = (py - b.y) / b.h;
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) return false;
+    if (actor.mirrored) u = 1 - u;
+    const m = mask(actor.pix() || actor.img);
+    if (!m) { const dx = u - .5, dy = v - .5; return dx * dx + dy * dy < .16; }
+    return m.a[Math.floor(v * m.h) * m.w + Math.floor(u * m.w)] === 1;
+  }
+  function touching(a, b) {
+    const A = a.box(), B = b.box();
+    const x0 = Math.max(A.x, B.x), y0 = Math.max(A.y, B.y), x1 = Math.min(A.x + A.w, B.x + B.w), y1 = Math.min(A.y + A.h, B.y + B.h);
+    if (x1 <= x0 || y1 <= y0) return false;
+    const step = Math.max(2, Math.min(x1 - x0, y1 - y0) / 10);
+    for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) if (solidAt(a, x, y) && solidAt(b, x, y)) return true;
+    return false;
+  }
+
+  /* ------------------------------------------------------------- pixel art
+     Chaque dessin est réduit en une petite grille : pour chaque gros pixel, on regarde
+     5×5 points du dessin, chacun « vote » pour la couleur de la palette la plus proche,
+     et les traits foncés votent plus fort (sinon les contours fins disparaîtraient).
+     Ensuite : transparence nette, contour d'un pixel, et agrandissement sans lissage. */
+  let PIX = null; // style pixel art en cours (null = dessin) : les collisions suivent alors l'image en pixels, celle qu'on voit
+  const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const PALETTES = {
+    console: ["#000000", "#1d2b53", "#7e2553", "#008751", "#ab5236", "#5f574f", "#c2c3c7", "#fff1e8",
+              "#ff004d", "#ffa300", "#ffec27", "#00e436", "#29adff", "#83769c", "#ff77a8", "#ffccaa"].map(hexRGB),
+    gameboy: ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"].map(hexRGB),
+  };
+  const MONO_STEPS = [80, 150, 215]; // seuils de gris des 4 verts : le jaune et les couleurs claires ne se fondent pas dans le fond
+  const lum = (r, g, b) => .299 * r + .587 * g + .114 * b;
+  function seeded(seed) { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+  function kmeans(d, k) { // les k couleurs principales d'un dessin (k-means++)
+    const pts = [];
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) pts.push([d[i], d[i + 1], d[i + 2]]);
+    if (!pts.length) return [[0, 0, 0]];
+    const rnd = seeded(pts.length), dist = (p, c) => (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+    const C = [pts[Math.floor(rnd() * pts.length)].slice()], d2 = new Float64Array(pts.length).fill(Infinity);
+    while (C.length < k) {
+      const c = C[C.length - 1]; let sum = 0;
+      for (let i = 0; i < pts.length; i++) { d2[i] = Math.min(d2[i], dist(pts[i], c)); sum += d2[i]; }
+      if (!sum) break;
+      let r = rnd() * sum, i = 0;
+      for (; i < pts.length - 1; i++) { r -= d2[i]; if (r <= 0) break; }
+      C.push(pts[i].slice());
+    }
+    for (let it = 0; it < 10; it++) {
+      const acc = C.map(() => [0, 0, 0, 0]);
+      for (const p of pts) {
+        let b = 0, bd = Infinity;
+        for (let j = 0; j < C.length; j++) { const dd = dist(p, C[j]); if (dd < bd) { bd = dd; b = j; } }
+        acc[b][0] += p[0]; acc[b][1] += p[1]; acc[b][2] += p[2]; acc[b][3]++;
+      }
+      acc.forEach((a, j) => { if (a[3]) C[j] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; });
+    }
+    return C.map(c => c.map(Math.round));
+  }
+  function matcher(pal, mono) { // couleur → numéro de la couleur la plus proche dans la palette
+    const cache = new Map(), n = pal.length;
+    return (r, g, b) => {
+      const key = (r >> 3) << 10 | (g >> 3) << 5 | (b >> 3);
+      let j = cache.get(key);
+      if (j !== undefined) return j;
+      if (mono) { const l = lum(r, g, b); j = MONO_STEPS.findIndex(t => l < t); if (j < 0) j = n - 1; } // Game Boy : par niveau de gris
+      else {
+        let bd = Infinity;
+        pal.forEach((c, i) => {
+          const rm = (r + c[0]) / 2, dr = r - c[0], dg = g - c[1], db = b - c[2];
+          const dd = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
+          if (dd < bd) { bd = dd; j = i; }
+        });
+      }
+      cache.set(key, j); return j;
+    };
+  }
+  const palCache = new WeakMap(), pixCache = new WeakMap();
+  function paletteOf(img, S, k) {
+    if (S.palette !== "dessin") return PALETTES[S.palette] || PALETTES.console;
+    if (!palCache.has(img)) {
+      const nw = img.naturalWidth, nh = img.naturalHeight, s = 96 / Math.max(nw, nh);
+      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(nw * s)); c.height = Math.max(1, Math.round(nh * s));
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
+      palCache.set(img, kmeans(g.getImageData(0, 0, c.width, c.height).data, k));
+    }
+    return palCache.get(img);
+  }
+  // rows = hauteur en gros pixels ; cols = 0 → selon les proportions ; opaque = décor (recadré, sans contour)
+  function pixelize(img, cols, rows, S, opaque = false) {
+    let m = pixCache.get(img); if (!m) pixCache.set(img, m = new Map());
+    const key = [cols, rows, S.palette, S.contour && !opaque].join("|");
+    if (!m.has(key)) {
+      let out;
+      try { out = doPixelize(img, cols, rows, S, opaque); } catch { out = img; } // image « protégée » : on la garde telle quelle
+      m.set(key, out);
+    }
+    return m.get(key);
+  }
+  function doPixelize(img, cols, rows, S, opaque) {
+    const nw = img.naturalWidth, nh = img.naturalHeight, K = 5;
+    if (!cols) cols = Math.max(1, Math.round(rows * nw / nh));
+    let sx = 0, sy = 0, sw = nw, sh = nh;
+    if (opaque) { const s = Math.max(cols / nw, rows / nh); sw = cols / s; sh = rows / s; sx = (nw - sw) / 2; sy = (nh - sh) / 2; }
+    const src = document.createElement("canvas"); src.width = cols * K; src.height = rows * K;
+    const sg = src.getContext("2d", { willReadFrequently: true }); sg.imageSmoothingQuality = "high";
+    sg.drawImage(img, sx, sy, sw, sh, 0, 0, cols * K, rows * K);
+    const d = sg.getImageData(0, 0, cols * K, rows * K).data;
+    const pal = paletteOf(img, S, opaque ? 16 : 8), near = matcher(pal, S.palette === "gameboy");
+    const pad = S.contour && !opaque ? 1 : 0, ow = cols + 2 * pad, oh = rows + 2 * pad;
+    const idx = new Int16Array(ow * oh).fill(-1), votes = new Float32Array(pal.length);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      votes.fill(0); let n = 0;
+      for (let v = 0; v < K; v++) for (let u = 0; u < K; u++) {
+        const i = ((y * K + v) * cols * K + x * K + u) * 4;
+        if (d[i + 3] < 110) continue;
+        n++; votes[near(d[i], d[i + 1], d[i + 2])] += 1 + 4 * Math.max(0, (150 - lum(d[i], d[i + 1], d[i + 2])) / 150);
+      }
+      if (!n || (!opaque && n < K * K * .4)) continue;
+      let b = 0; for (let j = 1; j < votes.length; j++) if (votes[j] > votes[b]) b = j;
+      idx[(y + pad) * ow + x + pad] = b;
+    }
+    let outline = [24, 18, 30];
+    if (pad) {
+      if (S.palette !== "dessin") outline = pal.reduce((a, c) => lum(...c) < lum(...a) ? c : a);
+      for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+        const i = y * ow + x; if (idx[i] !== -1) continue;
+        if ((x > 0 && idx[i - 1] >= 0) || (x < ow - 1 && idx[i + 1] >= 0) || (y > 0 && idx[i - ow] >= 0) || (y < oh - 1 && idx[i + ow] >= 0)) idx[i] = -2;
+      }
+    }
+    const out = document.createElement("canvas"); out.width = ow; out.height = oh;
+    const og = out.getContext("2d"), id = og.createImageData(ow, oh);
+    for (let i = 0; i < ow * oh; i++) {
+      if (idx[i] === -1) continue;
+      const c = idx[i] === -2 ? outline : pal[idx[i]];
+      id.data.set([c[0], c[1], c[2], 255], i * 4);
+    }
+    og.putImageData(id, 0, 0);
+    out.naturalWidth = ow; out.naturalHeight = oh; out.pad = pad;
+    return out;
+  }
+  const BG = { // ciel et prairie par défaut ; la version « console » a des couleurs que la palette 16 couleurs sait tramer
+    dessin: { sky: ["#bfe1ff", "#eef7ff"], hills: "#cfe9b4", grass: ["#d9efc0", "#b2db8a"] },
+    console: { sky: ["#29adff", "#5ab8ff"], hills: "#6ad86a", grass: ["#7fe07f", "#1fa34f"] },
+  };
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function quantizeCanvas(c, S, dither = true) { // ramène le fond à la palette fixe, avec un tramage façon console (grille de points)
+    if (S.palette === "dessin") return;
+    const pal = PALETTES[S.palette] || PALETTES.console, near = matcher(pal, S.palette === "gameboy");
+    const g = c.getContext("2d"), id = g.getImageData(0, 0, c.width, c.height), d = id.data, w = c.width;
+    const spread = !dither ? 0 : S.palette === "gameboy" ? 70 : 56, cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
+    for (let i = 0, k = 0; i < d.length; i += 4, k++) {
+      const t = (BAYER[(Math.floor(k / w) % 4) * 4 + (k % w) % 4] / 16 - .47) * spread;
+      const p = pal[near(cl(d[i] + t), cl(d[i + 1] + t), cl(d[i + 2] + t))];
+      d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+  }
+  const colorCache = new Map();
+  function paletteColor(css, S) { // couleur des confettis dans la palette
+    if (S.palette === "dessin" || !css.startsWith("#")) return css;
+    const k = S.palette + css;
+    if (!colorCache.has(k)) { const pal = PALETTES[S.palette], p = pal[matcher(pal, S.palette === "gameboy")(...hexRGB(css))]; colorCache.set(k, `rgb(${p})`); }
+    return colorCache.get(k);
+  }
+
+  /* ------------------------------------------------------------- sons */
+  class Sounds {
+    constructor(sons) { this.sons = sons || {}; this.ac = null; }
+    ctx() { if (!this.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ac = new AC(); } return this.ac; }
+    tone(freqs, dur, type = "square", vol = .07) {
+      const ac = this.ctx(); if (!ac) return;
+      let t = ac.currentTime;
+      for (const f of freqs) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur); t += dur * .8;
+      }
+    }
+    play(kind) {
+      const src = this.sons[kind];
+      if (src) { new Audio(src).play().catch(() => {}); return; }
+      if (kind === "miam") this.tone([660, 990], .09);
+      else if (kind === "aie") this.tone([220, 150], .16, "sawtooth");
+      else if (kind === "gagne") this.tone([523, 659, 784, 1047], .15, "triangle", .12);
+      else if (kind === "perdu") this.tone([392, 330, 262, 196], .2, "triangle", .1);
+      else if (kind === "saut") this.tone([300, 500], .06, "square", .04);
+    }
+  }
+
+  /* ------------------------------------------------------------- acteurs */
+  let ids = 1;
+  class Actor {
+    constructor(role, imgs, height) {
+      Object.assign(this, { id: ids++, role, imgs, h: height, frame: 0, frameClock: 0, x: W / 2, y: H * .8, vx: 0, vy: 0,
+        facing: 1, t: Math.random() * 10, moving: false, walk: 0, inv: 0, alive: true, target: null, onGround: false,
+        platform: null, dir: Math.random() < .5 ? -1 : 1 });
+    }
+    get img() { return this.imgs[this.frame % this.imgs.length]; }
+    get w() { const im = this.img; return this.h * im.naturalWidth / im.naturalHeight; }
+    get mirrored() { return this.facing < 0; }
+    pix() { // l'image en gros pixels de cet acteur, ou null en mode dessin
+      if (!PIX) return null;
+      const p = pixelize(this.img, 0, Math.max(4, Math.round(this.h / PIX.px)), PIX);
+      return p === this.img ? null : p;
+    }
+    box() { // le rectangle où l'image est dessinée (hors petits sautillements)
+      const p = this.pix();
+      if (p) {
+        const px = PIX.px, snap = v => Math.round(v / px) * px, w = p.naturalWidth * px, h = p.naturalHeight * px;
+        return { x: snap(this.x - w / 2), y: snap(this.y - h + p.pad * px), w, h };
+      }
+      const w = this.w; return { x: this.x - w / 2, y: this.y - this.h, w, h: this.h };
+    }
+    animate(dt) {
+      this.t += dt;
+      if (this.moving) {
+        this.walk += dt; this.frameClock += dt;
+        if (this.imgs.length > 1 && this.frameClock > .12) { this.frame++; this.frameClock = 0; }
+      } else { this.walk = 0; if (this.imgs.length > 1 && this.role === "heros") this.frame = 0; }
+      if (this.inv > 0) this.inv -= dt;
+    }
+    draw(ctx, shadow = true) {
+      const im = this.img, h = this.h, w = this.w;
+      if (this.inv > 0 && Math.floor(this.inv * 12) % 2) return; // clignote
+      let rot = 0, bob = 0, sx = 1, sy = 1;
+      if (this.role === "objet") { bob = Math.sin(this.t * 3) * h * .06 + h * .06; rot = Math.sin(this.t * 2) * .06; }
+      else if (this.moving && this.imgs.length <= 1) { const p = this.walk * 11; rot = Math.sin(p) * .09; bob = Math.abs(Math.sin(p)) * h * .05; }
+      else if (!this.moving && this.onGround !== false) { sy = 1 + Math.sin(this.t * 2.2) * .018; sx = 1 - Math.sin(this.t * 2.2) * .01; }
+      if (this.role === "heros" && !this.onGround && this.vy) { sy = 1 + Math.max(-.06, Math.min(.08, -this.vy / 9000)); sx = 2 - sy; }
+      if (shadow) {
+        ctx.save(); ctx.fillStyle = "rgba(40,25,5,.18)";
+        ctx.beginPath(); ctx.ellipse(this.x, this.y, w * .36, h * .045, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(this.x, this.y - bob); ctx.rotate(rot); ctx.scale(sx * this.facing, sy);
+      ctx.drawImage(im, -w / 2, -h, w, h);
+      ctx.restore();
+    }
+    drawPixel(g, px, S, shadow = true) { // g est à l'échelle 1/px : on dessine en coordonnées du jeu, calées sur la grille
+      if (this.inv > 0 && Math.floor(this.inv * 12) % 2) return;
+      const p = this.pix();
+      if (!p) return this.draw(g, shadow);
+      const snap = v => Math.round(v / px) * px, B = this.box();
+      let bob = 0;
+      if (this.role === "objet") bob = (Math.floor(this.t * 2.5) % 2) * px;
+      else if (this.moving && this.imgs.length <= 1) bob = (Math.floor(this.walk * 7) % 2) * px;
+      if (shadow) { const sw = snap(this.w * .34); g.fillStyle = "rgba(40,25,5,.2)"; g.fillRect(snap(this.x) - sw, snap(this.y) - px, 2 * sw, px); }
+      const Y = B.y - bob;
+      if (this.facing < 0) { g.save(); g.translate(B.x + B.w, Y); g.scale(-1, 1); g.drawImage(p, 0, 0, B.w, B.h); g.restore(); }
+      else g.drawImage(p, B.x, Y, B.w, B.h);
+    }
+  }
+
+  /* ------------------------------------------------------------- le jeu */
+  const EFFECTS = {
+    "point+1": "⭐ +1 point", "point+5": "🌟 +5 points", "point-1": "➖ -1 point",
+    "vie-1": "💔 -1 vie", "vie+1": "❤️ +1 vie",
+    "ailleurs": "🔀 il réapparaît ailleurs", "disparait": "💨 il disparaît",
+    "son": "🔊 un son", "confettis": "🎉 des confettis", "tremble": "📳 l'écran tremble",
+    "grandit": "⬆️ le héros grandit", "retrecit": "⬇️ le héros rétrécit", "accelere": "⚡ le héros accélère",
+    "ennemi+1": "👾 un ennemi de plus", "ennemis-vite": "🏎️ les ennemis accélèrent", "gagne": "🏆 gagné !",
+  };
+  const CONDITIONS = { "touche-objet": "le héros touche un objet", "touche-ennemi": "le héros touche un ennemi", "score": "le score atteint" };
+
+  class Game {
+    constructor(canvas) {
+      this.c = canvas; this.ctx = canvas.getContext("2d");
+      this.keys = {}; this.sounds = new Sounds(); this.setup = null; this.imgs = null; this.ready = false;
+      this._onKey = e => this.onKey(e);
+      addEventListener("keydown", this._onKey); addEventListener("keyup", this._onKey);
+      addEventListener("blur", () => { this.keys = {}; });
+      let last = performance.now();
+      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (this.ready) { this.update(dt); this.draw(); } else this.drawEmpty(); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    }
+    onKey(e) {
+      const t = e.target && e.target.tagName;
+      if (t === "INPUT" || t === "SELECT" || t === "TEXTAREA") return;
+      const down = e.type === "keydown";
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+      this.keys[e.code] = down;
+      if (down && this.state === "pret" && /^(Arrow|Key[WASDZQ]|Space)/.test(e.code)) this.state = "jeu";
+      else if (down && (e.code === "Space" || e.code === "Enter") && (this.state === "gagne" || this.state === "perdu")) this.reset();
+    }
+    key(...codes) { return codes.some(c => this.keys[c]) ? 1 : 0; }
+    async configure(setup) {
+      this.setup = setup; this.sounds.sons = setup.sons || {};
+      const load = async list => (await Promise.allSettled(list.map(loadImg))).filter(r => r.status === "fulfilled").map(r => r.value);
+      const [heros, objets, ennemis, decor] = await Promise.all([load(setup.heros), load(setup.objets), load(setup.ennemis), load(setup.decor ? [setup.decor] : [])]);
+      if (this.setup !== setup) return; // une configuration plus récente est arrivée entre-temps
+      this.imgs = { heros, objets, ennemis, decor: decor[0] || null };
+      this.ready = heros.length > 0;
+      this.reset();
+    }
+    get R() { return this.setup.reglages; }
+    get plat() { return this.setup.type === "plateforme"; }
+    reset() {
+      if (!this.ready) return;
+      const R = this.R;
+      this.score = 0; this.vies = R.vies; this.state = "pret"; this.particles = []; this.floats = []; this.shake = 0;
+      this.speedMul = 1; this.enemyMul = 1; this.fired = new Set(); this.prevTouch = new Set(); this.endTimer = 0;
+      this.hero = new Actor("heros", this.imgs.heros, H * R.tailleHeros / 100);
+      this.hero.x = W / 2; this.hero.y = this.plat ? PLATFORMS[0].y : H - 40; this.hero.onGround = true;
+      this.objets = []; this.ennemis = [];
+      if (this.imgs.objets.length) for (let i = 0; i < R.nbObjets; i++) this.objets.push(this.spawn("objet"));
+      if (this.imgs.ennemis.length) for (let i = 0; i < R.nbEnnemis; i++) this.ennemis.push(this.spawn("ennemi"));
+    }
+    spawn(role) {
+      const R = this.R;
+      const a = role === "objet" ? new Actor("objet", [pick(this.imgs.objets)], H * R.tailleObjets / 100)
+                                 : new Actor("ennemi", [pick(this.imgs.ennemis)], H * R.tailleEnnemis / 100);
+      this.place(a);
+      return a;
+    }
+    place(a) { // une position au hasard, pas trop près du héros
+      for (let k = 0; k < 20; k++) {
+        if (this.plat) {
+          const p = a.role === "ennemi" ? pick(PLATFORMS.filter(p => p.w > a.w + 20)) : pick(PLATFORMS);
+          a.platform = p; a.x = rand(p.x + a.w / 2 + 4, p.x + p.w - a.w / 2 - 4); a.y = p.y;
+          if (a.role === "objet") a.y = p.y - 8;
+        } else {
+          a.x = rand(60, W - 60); a.y = rand(H * .38 + a.h * .5, H - 16); a.target = null;
+        }
+        if (!this.hero || Math.hypot(a.x - this.hero.x, a.y - this.hero.y) > 220) break;
+      }
+    }
+    update(dt) {
+      PIX = this.pixelStyle;
+      const R = this.R, hero = this.hero;
+      this.particles = this.particles.filter(p => (p.life -= dt) > 0);
+      for (const p of this.particles) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; }
+      this.floats = this.floats.filter(f => (f.life -= dt) > 0);
+      for (const f of this.floats) f.y -= 50 * dt;
+      if (this.shake > 0) this.shake -= dt;
+      for (const a of [hero, ...this.objets, ...this.ennemis]) a.animate(dt);
+      if (this.state !== "jeu") return;
+
+      // héros
+      const speed = (70 + R.vitesse * 42) * this.speedMul;
+      const dx = this.key("ArrowRight", "KeyD") - this.key("ArrowLeft", "KeyA", "KeyQ");
+      if (dx) hero.facing = dx;
+      if (this.plat) {
+        hero.vx = dx * speed; hero.moving = dx !== 0 && hero.onGround;
+        if (this.key("Space", "ArrowUp", "KeyW", "KeyZ") && hero.onGround) { hero.vy = -(420 + R.saut * 75); hero.onGround = false; this.sounds.play("saut"); }
+        this.fall(hero, dt);
+        hero.x = Math.max(hero.w / 2, Math.min(W - hero.w / 2, hero.x + hero.vx * dt));
+      } else {
+        const dy = this.key("ArrowDown", "KeyS") - this.key("ArrowUp", "KeyW", "KeyZ");
+        const n = Math.hypot(dx, dy) || 1;
+        hero.moving = dx !== 0 || dy !== 0;
+        hero.x += dx / n * speed * dt; hero.y += dy / n * speed * dt * .75;
+        hero.x = Math.max(hero.w / 2, Math.min(W - hero.w / 2, hero.x));
+        hero.y = Math.max(H * .3 + hero.h * .3, Math.min(H - 6, hero.y));
+      }
+      hero.h += (H * R.tailleHeros / 100 * (hero.scale || 1) - hero.h) * Math.min(1, dt * 8);
+
+      // ennemis
+      const es = (25 + R.vitesseEnnemis * 22) * this.enemyMul;
+      for (const e of this.ennemis) {
+        e.moving = true;
+        if (this.plat) {
+          const p = e.platform;
+          e.x += e.dir * es * dt; e.facing = e.dir;
+          if (e.x < p.x + e.w / 2) { e.x = p.x + e.w / 2; e.dir = 1; }
+          if (e.x > p.x + p.w - e.w / 2) { e.x = p.x + p.w - e.w / 2; e.dir = -1; }
+        } else {
+          if (!e.target || Math.hypot(e.target.x - e.x, e.target.y - e.y) < 10) e.target = { x: rand(60, W - 60), y: rand(H * .38 + e.h * .5, H - 16) };
+          const vx = e.target.x - e.x, vy = e.target.y - e.y, d = Math.hypot(vx, vy) || 1;
+          e.x += vx / d * es * dt; e.y += vy / d * es * dt;
+          if (Math.abs(vx) > 2) e.facing = Math.sign(vx);
+        }
+      }
+
+      // règles
+      const now = new Set(), hit = new Map();
+      const touches = a => { if (!hit.has(a.id)) hit.set(a.id, a.alive && touching(hero, a)); return hit.get(a.id); };
+      this.setup.regles.forEach((r, i) => {
+        if (r.si === "score") {
+          if (this.score >= (r.n || 10) && !this.fired.has(i)) { this.fired.add(i); this.apply(r.alors, null); }
+          return;
+        }
+        const group = r.si === "touche-objet" ? this.objets : this.ennemis;
+        for (const a of group) {
+          if (r.si === "touche-ennemi" && hero.inv > 0) continue;
+          if (!touches(a)) continue;
+          const k = i + ":" + a.id; now.add(k);
+          if (!this.prevTouch.has(k)) this.apply(r.alors, a);
+        }
+      });
+      this.prevTouch = now;
+      this.objets = this.objets.filter(a => a.alive); this.ennemis = this.ennemis.filter(a => a.alive);
+      if (this.vies <= 0 && this.state === "jeu") { this.state = "perdu"; this.sounds.play("perdu"); }
+    }
+    fall(a, dt) {
+      const prev = a.y;
+      a.vy += 2200 * dt; a.y += a.vy * dt; a.onGround = false;
+      if (a.vy >= 0) for (const p of PLATFORMS) {
+        if (prev <= p.y + 1 && a.y >= p.y && a.x > p.x - a.w * .25 && a.x < p.x + p.w + a.w * .25) { a.y = p.y; a.vy = 0; a.onGround = true; break; }
+      }
+      if (a.y > H + 200) { a.y = PLATFORMS[0].y; a.vy = 0; }
+    }
+    apply(effects, other) {
+      const at = other || this.hero, hero = this.hero;
+      for (const fx of effects) switch (fx) {
+        case "point+1": this.addScore(1, at); break;
+        case "point+5": this.addScore(5, at); break;
+        case "point-1": this.addScore(-1, at); break;
+        case "vie-1": this.vies--; hero.inv = 1.3; this.float("💔", hero); break;
+        case "vie+1": this.vies++; this.float("❤️", hero); break;
+        case "ailleurs": if (other) this.place(other); break;
+        case "disparait": if (other) { other.alive = false; this.burst(other.x, other.y - other.h / 2, 14, ["#ddd", "#bbb", "#fff"]); } break;
+        case "son": this.sounds.play(other && other.role === "ennemi" ? "aie" : "miam"); break;
+        case "confettis": this.burst(at.x, at.y - at.h / 2, 40); break;
+        case "tremble": this.shake = .35; break;
+        case "grandit": hero.scale = Math.min(2.2, (hero.scale || 1) * 1.12); break;
+        case "retrecit": hero.scale = Math.max(.4, (hero.scale || 1) / 1.12); break;
+        case "accelere": this.speedMul = Math.min(2.5, this.speedMul * 1.1); break;
+        case "ennemi+1": if (this.imgs.ennemis.length && this.ennemis.length < 12) this.ennemis.push(this.spawn("ennemi")); break;
+        case "ennemis-vite": this.enemyMul = Math.min(3, this.enemyMul * 1.15); break;
+        case "gagne": if (this.state === "jeu") { this.state = "gagne"; this.sounds.play("gagne"); for (let i = 0; i < 5; i++) this.burst(rand(100, W - 100), rand(80, 300), 40); } break;
+      }
+    }
+    addScore(n, at) { this.score += n; this.float((n > 0 ? "+" : "") + n, at, n > 0 ? "#f08c00" : "#868e96"); }
+    float(text, at, color = "#e03131") { this.floats.push({ text, x: at.x, y: at.y - at.h, life: .9, color }); }
+    burst(x, y, n, colors = ["#ff6b6b", "#ffd43b", "#69db7c", "#4dabf7", "#da77f2", "#ff922b"]) {
+      for (let i = 0; i < n; i++) this.particles.push({ x, y, vx: rand(-260, 260), vy: rand(-520, -120), r: rand(0, 6), vr: rand(-8, 8), life: rand(.7, 1.4), c: pick(colors), s: rand(5, 10) });
+    }
+
+    /* --- dessin */
+    background(g, C = BG.dessin, decor = this.imgs.decor) {
+      // le fond est toujours peint en entier (sinon l'image d'avant reste à l'écran),
+      // puis le décor par-dessus : un dessin détouré laisse voir le ciel à travers
+      g.fillStyle = C.grass[0]; g.fillRect(0, 0, W, H);
+      const horizon = this.plat ? H * .72 : H * .38;
+      let gr = g.createLinearGradient(0, 0, 0, horizon); gr.addColorStop(0, C.sky[0]); gr.addColorStop(1, C.sky[1]);
+      g.fillStyle = gr; g.fillRect(0, 0, W, horizon);
+      if (this.plat) { // collines
+        g.fillStyle = C.hills; g.beginPath(); g.moveTo(0, horizon);
+        for (let x = 0; x <= W; x += 40) g.lineTo(x, horizon - 40 - Math.sin(x / 130) * 30);
+        g.lineTo(W, H); g.lineTo(0, H); g.fill();
+      }
+      gr = g.createLinearGradient(0, horizon, 0, H); gr.addColorStop(0, C.grass[0]); gr.addColorStop(1, C.grass[1]);
+      g.fillStyle = gr; g.fillRect(0, horizon + (this.plat ? 30 : 0), W, H);
+      if (decor) {
+        const s = Math.max(W / decor.naturalWidth, H / decor.naturalHeight);
+        g.drawImage(decor, (W - decor.naturalWidth * s) / 2, (H - decor.naturalHeight * s) / 2, decor.naturalWidth * s, decor.naturalHeight * s);
+      }
+    }
+    platforms(g) {
+      for (const p of PLATFORMS) {
+        if (p.ground) {
+          g.fillStyle = "rgba(120, 80, 40, .55)"; g.fillRect(0, p.y, W, H - p.y);
+          g.fillStyle = "#69b34c"; g.fillRect(0, p.y - 4, W, 8);
+          continue;
+        }
+        g.fillStyle = "rgba(255, 255, 255, .78)"; g.strokeStyle = "rgba(60, 40, 10, .35)"; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(p.x, p.y, p.w, 22, 11); g.fill(); g.stroke();
+        g.fillStyle = "#69b34c"; g.beginPath(); g.roundRect(p.x, p.y - 2, p.w, 8, 4); g.fill();
+      }
+    }
+    get pixelStyle() { const S = this.setup.style; return S && S.mode === "pixel" ? S : null; }
+    staticLayer(S, bw, bh) { // fond + plateformes en gros pixels, recalculé seulement si le style ou le décor change
+      const px = S.px, key = [px, S.palette, this.plat, this.imgs.decor ? this.imgs.decor.src : ""].join("|");
+      if (this._static && this._static.key === key) return this._static.c;
+      const c = document.createElement("canvas"); c.width = bw; c.height = bh;
+      const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+      const d = this.imgs.decor && pixelize(this.imgs.decor, bw, bh, S, true);
+      g.setTransform(bw / W, 0, 0, bh / H, 0, 0); // couvre toute la petite image, bords compris
+      this.background(g, S.palette === "console" ? BG.console : BG.dessin, d === this.imgs.decor ? d : null);
+      if (d && d !== this.imgs.decor) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(d, 0, 0); }
+      g.globalCompositeOperation = "destination-over"; g.setTransform(1, 0, 0, 1, 0, 0); // aucun trou transparent
+      g.fillStyle = BG.dessin.grass[0]; g.fillRect(0, 0, bw, bh); g.globalCompositeOperation = "source-over";
+      g.setTransform(1 / px, 0, 0, 1 / px, 0, 0);
+      if (this.plat) this.platforms(g);
+      try { quantizeCanvas(c, S, !this.imgs.decor); } catch {}  // pas de trame sur un décor peint : ça ferait du bruit
+      this._static = { key, c };
+      return c;
+    }
+    drawPixel(S) {
+      const px = S.px, bw = Math.ceil(W / px), bh = Math.ceil(H / px);
+      if (!this.low || this.low.width !== bw || this.low.height !== bh) { this.low = document.createElement("canvas"); this.low.width = bw; this.low.height = bh; }
+      const g = this.low.getContext("2d");
+      g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, bw, bh); g.drawImage(this.staticLayer(S, bw, bh), 0, 0);
+      g.setTransform(1 / px, 0, 0, 1 / px, 0, 0);
+      const actors = [...this.objets, ...this.ennemis, this.hero];
+      if (!this.plat) actors.sort((a, b) => a.y - b.y);
+      for (const a of actors) a.drawPixel(g, px, S, !this.plat || a.role !== "objet");
+      const snap = v => Math.round(v / px) * px;
+      for (const p of this.particles) { g.globalAlpha = Math.min(1, p.life * 2); g.fillStyle = paletteColor(p.c, S); g.fillRect(snap(p.x), snap(p.y), Math.max(px, snap(p.s)), Math.max(px, snap(p.s))); }
+      g.globalAlpha = 1;
+      const c = this.ctx;
+      c.save(); c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.imageSmoothingEnabled = false;
+      const ox = this.shake > 0 ? snap(rand(-8, 8) * this.shake * 3) : 0, oy = this.shake > 0 ? snap(rand(-8, 8) * this.shake * 3) : 0;
+      c.drawImage(this.low, ox, oy, bw * px, bh * px);
+      this.drawFloats(c);
+      c.restore();
+      this.hud(c);
+    }
+    drawFloats(g) {
+      g.textAlign = "center"; g.font = "800 30px ui-rounded, system-ui, sans-serif";
+      for (const f of this.floats) { g.globalAlpha = Math.min(1, f.life * 2); g.lineWidth = 5; g.strokeStyle = "#fff"; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.color; g.fillText(f.text, f.x, f.y); }
+      g.globalAlpha = 1;
+    }
+    draw() {
+      const S = PIX = this.pixelStyle;
+      if (S) return this.drawPixel(S);
+      const g = this.ctx;
+      g.fillStyle = "#000"; g.fillRect(0, 0, W, H); // l'écran qui tremble ne laisse pas de traînée sur les bords
+      g.save();
+      if (this.shake > 0) g.translate(rand(-8, 8) * this.shake * 3, rand(-8, 8) * this.shake * 3);
+      this.background(g);
+      if (this.plat) this.platforms(g);
+      const actors = [...this.objets, ...this.ennemis, this.hero];
+      if (!this.plat) actors.sort((a, b) => a.y - b.y);
+      for (const a of actors) a.draw(g, !this.plat || a.role !== "objet");
+      for (const p of this.particles) { g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.globalAlpha = Math.min(1, p.life * 2); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); }
+      this.drawFloats(g);
+      g.restore();
+      this.hud(g);
+    }
+    hud(g) {
+      g.save();
+      g.font = "800 34px ui-rounded, system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "top";
+      const txt = "⭐ " + this.score;
+      g.lineWidth = 6; g.strokeStyle = "rgba(255,255,255,.9)"; g.strokeText(txt, 18, 14); g.fillStyle = "#2b2620"; g.fillText(txt, 18, 14);
+      g.textAlign = "right"; g.font = "30px system-ui, sans-serif";
+      g.fillText("❤️".repeat(Math.max(0, Math.min(this.vies, 10))) + (this.vies > 10 ? "+" : ""), W - 16, 16);
+      if (this.state === "pret") {
+        g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 30px ui-rounded, system-ui, sans-serif";
+        const msg = this.plat ? "Appuie sur ← → pour commencer" : "Appuie sur une flèche pour commencer";
+        g.lineWidth = 7; g.strokeStyle = "rgba(255,255,255,.95)"; g.strokeText(msg, W / 2, 90); g.fillStyle = "#e8590c"; g.fillText(msg, W / 2, 90);
+      } else if (this.state !== "jeu") {
+        g.fillStyle = "rgba(255, 253, 248, .82)"; g.fillRect(0, H / 2 - 90, W, 180);
+        g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = this.state === "gagne" ? "#e8590c" : "#2b2620";
+        g.font = "900 64px ui-rounded, system-ui, sans-serif";
+        g.fillText(this.state === "gagne" ? "🏆 Gagné !" : "Perdu…", W / 2, H / 2 - 18);
+        g.font = "600 24px ui-rounded, system-ui, sans-serif"; g.fillStyle = "#7a7064";
+        g.fillText(`${this.score} point${Math.abs(this.score) > 1 ? "s" : ""} · Espace pour rejouer`, W / 2, H / 2 + 42);
+      }
+      g.restore();
+    }
+    drawEmpty() {
+      const g = this.ctx; g.fillStyle = "#fffdf8"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#7a7064"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "700 26px ui-rounded, system-ui, sans-serif"; g.fillText("Choisis un héros dans « Mes dessins » →", W / 2, H / 2 - 16);
+      g.font = "18px ui-rounded, system-ui, sans-serif"; g.fillText("ou ajoute la photo d'un dessin", W / 2, H / 2 + 22);
+    }
+  }
+
+  async function play(canvas, setup) { const g = new Game(canvas); await g.configure(setup); canvas.focus(); return g; }
+  return { Game, play, EFFECTS, CONDITIONS, W, H };
+})();
+</script>
+
+<!-- ======================================================================= ÉDITEUR (interface) -->
+<script>
+"use strict";
+const OUT = new URLSearchParams(location.search).get("out") || "../out/";
+const STORE = "d2j-editeur-v1:" + OUT;   // une sauvegarde par dossier : --out neuf = page vierge
+const DEFAULT_SETUP = {
+  titre: "Mon jeu", type: "attrape", heros: [], objets: [], ennemis: [], decor: null,
+  regles: [
+    { si: "touche-objet", alors: ["point+1", "son", "ailleurs"] },
+    { si: "touche-ennemi", alors: ["vie-1", "son", "tremble"] },
+    { si: "score", n: 10, alors: ["gagne"] },
+  ],
+  reglages: { vitesse: 5, vitesseEnnemis: 4, nbObjets: 3, nbEnnemis: 2, vies: 3, tailleHeros: 26, tailleObjets: 12, tailleEnnemis: 20, saut: 5 },
+  sons: { miam: null, aie: null },
+  style: { mode: "dessin", px: 6, palette: "dessin", contour: true },
+};
+const SLIDERS = [
+  ["vitesse", "⚡ Vitesse du héros", 1, 10, "live"], ["tailleHeros", "📏 Taille du héros", 10, 50, "live"],
+  ["saut", "🦘 Hauteur du saut", 1, 10, "live", "plateforme"],
+  ["nbObjets", "⭐ Nombre d'objets", 0, 8, "reset"], ["tailleObjets", "📏 Taille des objets", 6, 30, "reset"],
+  ["nbEnnemis", "👾 Nombre d'ennemis", 0, 8, "reset"], ["vitesseEnnemis", "🏎️ Vitesse des ennemis", 1, 10, "live"],
+  ["tailleEnnemis", "📏 Taille des ennemis", 8, 40, "reset"], ["vies", "❤️ Vies au départ", 1, 9, "reset"],
+];
+const ROLES = [
+  { key: "heros", label: "🧚 Héros", hint: "plusieurs = animation", multi: true },
+  { key: "objets", label: "⭐ Objets", hint: "à attraper", multi: true },
+  { key: "ennemis", label: "👾 Ennemis", hint: "à éviter", multi: true },
+  { key: "decor", label: "🏞️ Décor", hint: "le fond", multi: false },
+];
+
+const $ = s => document.querySelector(s);
+const canvas = $("#game");
+const game = new D2J.Game(canvas);
+let setup = load();
+let library = []; // {src, name, kind: "sprite" | "decor"}
+
+/* ------------------------------------------------------------------ état */
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s) return { ...structuredClone(DEFAULT_SETUP), ...s, reglages: { ...DEFAULT_SETUP.reglages, ...s.reglages }, style: { ...DEFAULT_SETUP.style, ...s.style } }; } catch {}
+  return structuredClone(DEFAULT_SETUP);
+}
+function save() {
+  const s = structuredClone(setup);
+  for (const k of ["heros", "objets", "ennemis"]) s[k] = s[k].filter(src => !src.startsWith("blob:"));
+  if (s.decor && s.decor.startsWith("blob:")) s.decor = null;
+  try { localStorage.setItem(STORE, JSON.stringify(s)); } catch {}
+}
+let cfgTimer;
+function changed(restart = true) {
+  save();
+  if (restart) { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => game.configure(setup), 60); }
+  renderKeys();
+}
+function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); }
+
+/* ------------------------------------------------------------------ bibliothèque */
+function loadManifest() {
+  return new Promise(resolve => {
+    const s = document.createElement("script");
+    s.src = OUT + "manifest.js?" + Date.now();
+    s.onload = () => resolve(window.D2J_MANIFEST || []); s.onerror = () => resolve([]);
+    document.head.appendChild(s);
+  });
+}
+function addToLibrary(src, name, kind = "sprite", isNew = false) {
+  if (library.some(l => l.src === src)) return;
+  library.push({ src, name, kind, isNew });
+}
+function renderLibrary() {
+  const el = $("#lib"); el.innerHTML = "";
+  for (const item of library) {
+    const d = document.createElement("div");
+    d.className = "thumb" + (item.kind === "decor" ? " decor" : "") + (item.isNew ? " new" : "");
+    d.title = item.name; d.draggable = true;
+    d.innerHTML = `<img src="${item.src}" alt="">`;
+    const role = roleOf(item.src); if (role) d.insertAdjacentHTML("beforeend", `<span class="badge">${role}</span>`);
+    d.onclick = e => openMenu(item, e.currentTarget);
+    d.ondragstart = e => { e.dataTransfer.setData("text/d2j", item.src); e.dataTransfer.effectAllowed = "copy"; };
+    el.appendChild(d);
+    item.isNew = false;
+  }
+  $("#libCount").textContent = library.length ? library.length + " dessin" + (library.length > 1 ? "s" : "") : "";
+}
+function roleOf(src) {
+  if (setup.heros.includes(src)) return "🧚"; if (setup.objets.includes(src)) return "⭐";
+  if (setup.ennemis.includes(src)) return "👾"; if (setup.decor === src) return "🏞️"; return "";
+}
+
+/* ------------------------------------------------------------------ rôles */
+function assign(role, src, mode = "add") {
+  if (role === "decor") setup.decor = src;
+  else if (role === "heros" && mode === "replace") setup.heros = [src];
+  else if (!setup[role].includes(src)) setup[role].push(src);
+  renderRoles(); renderLibrary(); changed();
+}
+function openMenu(item, anchor) {
+  const m = $("#menu"), r = anchor.getBoundingClientRect();
+  const opts = [
+    ["🧚 Ce sera le héros", () => assign("heros", item.src, "replace")],
+    ...(setup.heros.length && !setup.heros.includes(item.src) ? [["🎞️ Un costume de plus pour le héros", () => assign("heros", item.src)]] : []),
+    ["⭐ Un objet à attraper", () => assign("objets", item.src)],
+    ["👾 Un ennemi", () => assign("ennemis", item.src)],
+    ["🏞️ Le décor", () => assign("decor", item.src)],
+  ];
+  m.innerHTML = "";
+  for (const [label, fn] of opts) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { closeMenu(); fn(); }; m.appendChild(b); }
+  m.classList.add("open");
+  const left = Math.min(innerWidth - 210, Math.max(8, r.left - 40)), top = Math.min(innerHeight - m.offsetHeight - 8, r.bottom + 6);
+  m.style.left = left + "px"; m.style.top = top + "px";
+}
+function closeMenu() { $("#menu").classList.remove("open"); }
+addEventListener("mousedown", e => { if (!e.target.closest("#menu") && !e.target.closest(".thumb")) closeMenu(); });
+
+function renderRoles() {
+  const el = $("#roles"); el.innerHTML = "";
+  for (const role of ROLES) {
+    const slot = document.createElement("div"); slot.className = "slot";
+    slot.innerHTML = `<div class="label">${role.label}<small>${role.hint}</small></div><div class="items"></div>`;
+    const items = slot.querySelector(".items");
+    const list = role.multi ? setup[role.key] : (setup.decor ? [setup.decor] : []);
+    if (!list.length) items.innerHTML = `<span class="empty">${role.key === "decor" ? "ciel et prairie" : "glisse un dessin ici"}</span>`;
+    list.forEach((src, i) => {
+      const it = document.createElement("div"); it.className = "item" + (role.key === "decor" ? " decor" : "");
+      it.innerHTML = `<img src="${src}" alt=""><button title="Retirer">×</button>`;
+      it.querySelector("button").onclick = () => {
+        if (role.multi) setup[role.key].splice(i, 1); else setup.decor = null;
+        renderRoles(); renderLibrary(); changed();
+      };
+      items.appendChild(it);
+    });
+    slot.ondragover = e => { e.preventDefault(); slot.classList.add("over"); };
+    slot.ondragleave = () => slot.classList.remove("over");
+    slot.ondrop = e => {
+      e.preventDefault(); e.stopPropagation(); slot.classList.remove("over"); endDrag();
+      const src = e.dataTransfer.getData("text/d2j"); if (src) assign(role.key, src);
+    };
+    el.appendChild(slot);
+  }
+}
+function randomCast() {
+  const sprites = library.filter(l => l.kind === "sprite").map(l => l.src), decors = library.filter(l => l.kind === "decor").map(l => l.src);
+  if (sprites.length < 3) return toast("Il faut au moins 3 dessins pour une distribution au hasard.");
+  const shuffled = sprites.sort(() => Math.random() - .5);
+  setup.heros = [shuffled[0]]; setup.objets = [shuffled[1]]; setup.ennemis = [shuffled[2]];
+  setup.decor = decors.length && Math.random() < .7 ? decors[Math.floor(Math.random() * decors.length)] : null;
+  renderRoles(); renderLibrary(); changed();
+}
+
+/* ------------------------------------------------------------------ règles */
+function renderRules() {
+  const el = $("#rules"); el.innerHTML = "";
+  setup.regles.forEach((r, i) => {
+    const d = document.createElement("div"); d.className = "rule";
+    const cond = Object.entries(D2J.CONDITIONS).map(([k, v]) => `<option value="${k}"${k === r.si ? " selected" : ""}>${v}</option>`).join("");
+    const chips = r.alors.map((fx, j) => `<span class="chip">${D2J.EFFECTS[fx] || fx}<button data-j="${j}" title="Retirer">×</button></span>`).join("");
+    const add = `<select class="add"><option value="">+ effet…</option>${Object.entries(D2J.EFFECTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>`;
+    d.innerHTML = `<span class="q">Quand</span><select class="si">${cond}</select>${r.si === "score" ? `<input class="n" type="number" min="1" max="999" value="${r.n || 10}">` : ""}<span class="arrow">→</span>${chips}${add}<button class="del" title="Supprimer la règle">🗑</button>`;
+    d.querySelector(".si").onchange = e => { r.si = e.target.value; if (r.si === "score") r.n = r.n || 10; renderRules(); changed(false); };
+    const n = d.querySelector(".n"); if (n) n.onchange = e => { r.n = Math.max(1, +e.target.value || 10); changed(false); };
+    d.querySelectorAll(".chip button").forEach(b => b.onclick = () => { r.alors.splice(+b.dataset.j, 1); renderRules(); changed(false); });
+    d.querySelector(".add").onchange = e => { if (e.target.value) { r.alors.push(e.target.value); renderRules(); changed(false); } };
+    d.querySelector(".del").onclick = () => { setup.regles.splice(i, 1); renderRules(); changed(false); };
+    el.appendChild(d);
+  });
+}
+$("#addRule").onclick = () => { setup.regles.push({ si: "touche-objet", alors: ["confettis"] }); renderRules(); changed(false); };
+
+/* ------------------------------------------------------------------ réglages */
+function renderSliders() {
+  const el = $("#sliders"); el.innerHTML = "";
+  for (const [key, label, min, max, mode, only] of SLIDERS) {
+    if (only && setup.type !== only) continue;
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<label>${label}</label><input type="range" min="${min}" max="${max}" value="${setup.reglages[key]}"><output>${setup.reglages[key]}</output>`;
+    const input = row.querySelector("input"), out = row.querySelector("output");
+    input.oninput = () => { setup.reglages[key] = +input.value; out.textContent = input.value; if (mode === "live") save(); };
+    input.onchange = () => { if (mode === "reset") changed(); else save(); canvas.focus(); };
+    el.appendChild(row);
+  }
+}
+
+/* ------------------------------------------------------------------ style (dessin ou pixel art) */
+function renderStyle() {
+  const S = setup.style;
+  document.querySelectorAll("#style button").forEach(b => b.classList.toggle("on", b.dataset.mode === S.mode));
+  $("#pixelOpts").hidden = S.mode !== "pixel";
+  $("#px").value = S.px; $("#pxOut").textContent = S.px; $("#palette").value = S.palette; $("#contour").checked = S.contour;
+}
+// le moteur lit setup.style à chaque image : pas besoin de relancer la partie
+document.querySelectorAll("#style button").forEach(b => b.onclick = () => { setup.style.mode = b.dataset.mode; renderStyle(); save(); canvas.focus(); });
+$("#px").oninput = e => { setup.style.px = +e.target.value; $("#pxOut").textContent = e.target.value; save(); };
+$("#px").onchange = () => canvas.focus();
+$("#palette").onchange = e => { setup.style.palette = e.target.value; save(); canvas.focus(); };
+$("#contour").onchange = e => { setup.style.contour = e.target.checked; save(); canvas.focus(); };
+
+/* ------------------------------------------------------------------ type de jeu, touches */
+function renderType() { document.querySelectorAll("#type button").forEach(b => b.classList.toggle("on", b.dataset.type === setup.type)); }
+document.querySelectorAll("#type button").forEach(b => b.onclick = () => { setup.type = b.dataset.type; renderType(); renderSliders(); changed(); canvas.focus(); });
+function renderKeys() {
+  $("#keys").innerHTML = setup.type === "plateforme"
+    ? `<span><kbd>←</kbd><kbd>→</kbd> courir</span><span><kbd>Espace</kbd> ou <kbd>↑</kbd> sauter</span><span>Clique sur le jeu avant de jouer</span>`
+    : `<span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> bouger</span><span>Clique sur le jeu avant de jouer</span>`;
+}
+$("#titre").value = setup.titre;
+$("#titre").oninput = e => { setup.titre = e.target.value; save(); };
+$("#restart").onclick = () => { game.reset(); canvas.focus(); };
+
+/* ------------------------------------------------------------------ photos : détourage par le serveur */
+const API = location.protocol.startsWith("http");
+async function hasTransparency(file) {
+  if (file.type !== "image/png") return false;
+  try {
+    const bmp = await createImageBitmap(file); const c = new OffscreenCanvas(8, 8), g = c.getContext("2d");
+    g.drawImage(bmp, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data;
+    return d[3] < 20 || d[31] < 20 || d[227] < 20 || d[255] < 20;
+  } catch { return false; }
+}
+async function addPhoto(file) {
+  if (!file.type.startsWith("image/") && !/\.(heic|heif)$/i.test(file.name)) return;
+  if (await hasTransparency(file) || !API) {
+    if (!API && !(await hasTransparency(file))) toast("Pour détourer une photo, lance l'éditeur avec : uv run d2j-editeur", 4000);
+    const src = URL.createObjectURL(file); addToLibrary(src, file.name, "sprite", true); renderLibrary(); return;
+  }
+  toast(`✂️ Je détoure « ${file.name} »…`, 10000);
+  try {
+    const r = await fetch("/api/detourer", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    const rel = u => "../" + u.replace(/^\//, ""); // même forme d'adresse que le manifeste (page dans /web/)
+    j.sprites = j.sprites.map(rel); if (j.decor) j.decor = rel(j.decor);
+    for (const s of j.sprites) addToLibrary(s, j.name, "sprite", true);
+    if (j.decor) addToLibrary(j.decor, j.name, "decor", true);
+    renderLibrary();
+    const what = j.decor ? "1 décor" : `${j.sprites.length} dessin${j.sprites.length > 1 ? "s" : ""}`;
+    toast(`✅ ${what} trouvé${j.sprites.length > 1 ? "s" : ""} dans « ${file.name} »` + (j.warnings.length ? " · " + j.warnings[0] : ""), 4500);
+    if (!setup.heros.length && j.sprites.length) assign("heros", j.sprites[0], "replace");
+  } catch (e) { toast("😕 " + e.message, 5000); }
+}
+$("#pick").onclick = () => $("#file").click();
+$("#file").onchange = async e => { for (const f of e.target.files) await addPhoto(f); e.target.value = ""; };
+$("#random").onclick = randomCast;
+let dragDepth = 0;
+function endDrag() { dragDepth = 0; document.body.classList.remove("dragging"); }
+addEventListener("dragenter", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); } });
+addEventListener("dragleave", e => { if (e.dataTransfer.types.includes("Files") && --dragDepth <= 0) endDrag(); });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => { e.preventDefault(); endDrag(); for (const f of e.dataTransfer.files) await addPhoto(f); });
+
+/* ------------------------------------------------------------------ bruitages (micro) */
+let recorder = null;
+document.querySelectorAll("[data-rec]").forEach(b => b.onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  const kind = b.dataset.rec;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = []; recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      setup.sons[kind] = await blobToDataURL(new Blob(chunks, { type: recorder.mimeType }));
+      recorder = null; b.classList.remove("rec"); b.textContent = "⏺ Réenregistrer";
+      game.sounds.sons = setup.sons; game.sounds.play(kind); save();
+    };
+    recorder.start(); b.classList.add("rec"); b.textContent = "⏹ Stop";
+    setTimeout(() => recorder && recorder.state === "recording" && recorder.stop(), 2200);
+  } catch { toast("🎙️ Micro indisponible (autorise-le dans le navigateur)"); recorder = null; }
+});
+document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => game.sounds.play(b.dataset.play));
+document.querySelectorAll("[data-clear]").forEach(b => b.onclick = () => { setup.sons[b.dataset.clear] = null; game.sounds.sons = setup.sons; save(); toast("Son par défaut"); });
+function blobToDataURL(blob) { return new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); }); }
+
+/* ------------------------------------------------------------------ export : un seul fichier HTML jouable */
+$("#export").onclick = async () => {
+  try {
+    const data = structuredClone(setup);
+    const conv = async src => src && !src.startsWith("data:") ? blobToDataURL(await (await fetch(src)).blob()) : src;
+    for (const k of ["heros", "objets", "ennemis"]) data[k] = await Promise.all(data[k].map(conv));
+    data.decor = await conv(data.decor);
+    const engine = document.getElementById("engine").textContent;
+    const title = (setup.titre || "Mon jeu").replace(/[<>&"]/g, "");
+    const keys = setup.type === "plateforme" ? "← → pour courir · Espace pour sauter" : "Flèches pour bouger";
+    const html = `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎮%3C/text%3E%3C/svg%3E">
+<!-- Jeu créé avec dessin2jeu. Tu peux donner ce fichier à Claude et lui demander de le modifier ! -->
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f1e7;font:16px ui-rounded,system-ui,sans-serif;color:#2b2620}
+main{width:min(96vw,160vh)}h1{margin:12px 0;font-size:24px}canvas{width:100%;aspect-ratio:16/9;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(60,40,10,.12);outline:none}p{color:#7a7064}</style>
+</head><body><main><h1>${title}</h1><canvas id="c" width="960" height="540" tabindex="0"></canvas><p>${keys} · Espace pour rejouer</p></main>
+<script>${engine.replace(/<\/script/gi, "<\\/script")}<\/script>
+<script>D2J.play(document.getElementById("c"), ${JSON.stringify(data)});<\/script>
+</body></html>`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = (title.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "mon-jeu") + ".html";
+    a.click();
+    toast("💾 Jeu téléchargé ! Il marche tout seul, même sans internet.", 4000);
+  } catch (e) {
+    toast(API ? "😕 Export impossible : " + e.message : "Pour télécharger le jeu, lance l'éditeur avec : uv run d2j-editeur", 5000);
+  }
+};
+
+/* ------------------------------------------------------------------ démarrage */
+(async () => {
+  const manifest = await loadManifest();
+  for (const e of manifest) {
+    for (const s of e.sprites) addToLibrary(OUT + e.dir + "/" + s, e.name);
+    if (e.decor) addToLibrary(OUT + e.dir + "/" + e.decor, e.name, "decor");
+  }
+  // on oublie les dessins qui n'existent plus
+  const known = new Set(library.map(l => l.src));
+  for (const k of ["heros", "objets", "ennemis"]) setup[k] = setup[k].filter(s => known.has(s));
+  if (setup.decor && !known.has(setup.decor)) setup.decor = null;
+  if (!setup.heros.length && library.length >= 3) randomCast();
+  renderLibrary(); renderRoles(); renderRules(); renderSliders(); renderType(); renderKeys(); renderStyle();
+  await game.configure(setup);
+  canvas.focus();
+})();
+canvas.addEventListener("mousedown", () => canvas.focus());
+</script>
+</body>
+</html>

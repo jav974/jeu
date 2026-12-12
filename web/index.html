@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dessin2jeu · bac à sable</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎨%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f1e7; --panel: #fffdf8; --ink: #2b2620; --muted: #7a7064;
+    --line: #e4dccd; --accent: #e8590c; --accent-soft: #ffe8d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 14px 20px 6px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 10px 20px 20px; }
+  .stage { position: relative; }
+  canvas { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 14px; background: #fff;
+           box-shadow: 0 1px 0 var(--line), 0 8px 24px rgba(60, 40, 10, .08); outline: none; }
+  canvas:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+  .keys { margin-top: 10px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 14px; }
+  kbd { font: 12px ui-monospace, monospace; background: var(--panel); border: 1px solid var(--line);
+        border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+          max-height: calc(100vh - 90px); overflow: auto; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 8px; }
+  aside h2:first-child { margin-top: 0; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .grid.decors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .thumb { aspect-ratio: 1; border: 2px solid transparent; border-radius: 10px; cursor: pointer; padding: 3px;
+           background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+           display: grid; place-items: center; position: relative; min-width: 0; overflow: hidden; }
+  .decors .thumb { aspect-ratio: 16 / 10; padding: 0; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .decors .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb:hover { border-color: var(--line); }
+  .thumb.on { border-color: var(--accent); background-color: var(--accent-soft); }
+  .thumb .n { position: absolute; top: 2px; right: 4px; font-size: 11px; font-weight: 700; color: var(--accent); }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { flex: 0 0 70px; color: var(--muted); }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; }
+  code { font: 12px ui-monospace, monospace; background: #f1ebe0; padding: 1px 4px; border-radius: 4px; }
+  .drop { position: fixed; inset: 0; background: rgba(232, 89, 12, .12); border: 4px dashed var(--accent);
+          display: none; place-items: center; font-size: 26px; font-weight: 700; color: var(--accent); z-index: 10; }
+  body.dragging .drop { display: grid; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } aside { max-height: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>dessin2jeu · bac à sable</h1>
+  <span>Clique sur un dessin pour en faire le héros, puis joue avec les flèches.</span>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="game" width="960" height="540" tabindex="0"></canvas>
+    <div class="keys">
+      <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> bouger</span>
+      <span><kbd>Espace</kbd> sauter</span>
+      <span><kbd>R</kbd> retourner le dessin</span>
+      <span>Glisse des PNG sur la page pour les ajouter</span>
+    </div>
+  </div>
+  <aside>
+    <h2>Héros</h2>
+    <div class="hint" style="margin-bottom:8px">Clic : choisir. <b>Maj + clic</b> : ajouter un costume (animation de marche).</div>
+    <div id="sprites" class="grid"></div>
+    <h2>Réglages</h2>
+    <div class="row"><label for="size">Taille</label><input id="size" type="range" min="10" max="80" value="32"></div>
+    <div class="row"><label for="speed">Vitesse</label><input id="speed" type="range" min="80" max="700" value="320"></div>
+    <div class="row"><label for="fps">Costumes</label><input id="fps" type="range" min="2" max="16" value="8"><span id="fpsv" class="hint"></span></div>
+    <div class="row"><button id="flip">Retourner (R)</button><button id="center">Recentrer</button></div>
+    <h2>Décor</h2>
+    <div id="decors" class="grid decors"></div>
+  </aside>
+</main>
+<div class="drop">Lâche tes PNG ici</div>
+
+<script>
+/* ------------------------------------------------------------------ chargement du manifeste
+   Le détoureur écrit out/manifest.js. Paramètre ?out=chemin/ pour un autre dossier. */
+const OUT = new URLSearchParams(location.search).get("out") || "../out/";
+function loadManifest() {
+  return new Promise(resolve => {
+    const s = document.createElement("script");
+    s.src = OUT + "manifest.js?" + Date.now();
+    s.onload = () => resolve(window.D2J_MANIFEST || []);
+    s.onerror = () => resolve([]);
+    document.head.appendChild(s);
+  });
+}
+const loadImage = src => new Promise((ok, ko) => {
+  const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src;
+});
+
+/* ------------------------------------------------------------------ système de sprites */
+class Sprite {
+  constructor(costumes = []) {
+    this.costumes = costumes;  // [HTMLImageElement]
+    this.x = 480; this.y = 400; // position des pieds
+    this.height = 170;          // hauteur affichée (px du canvas)
+    this.facing = 1;            // 1 = vers la droite, -1 = vers la gauche
+    this.flipBase = 1;          // le dessin regarde-t-il naturellement vers la droite ?
+    this.frame = 0; this.frameClock = 0; this.fps = 8;
+    this.moving = false; this.walkClock = 0;
+    this.z = 0; this.vz = 0;    // saut
+  }
+  get image() { return this.costumes[this.frame % Math.max(1, this.costumes.length)]; }
+  get width() { const im = this.image; return im ? this.height * im.naturalWidth / im.naturalHeight : 0; }
+
+  update(dt, input, speed, bounds) {
+    const dx = (input.right - input.left), dy = (input.down - input.up);
+    const len = Math.hypot(dx, dy) || 1;
+    this.moving = dx !== 0 || dy !== 0;
+    this.x += dx / len * speed * dt;
+    this.y += dy / len * speed * dt * 0.7;
+    if (dx) this.facing = Math.sign(dx);
+    const hw = this.width / 2;
+    this.x = Math.min(bounds.w - hw, Math.max(hw, this.x));
+    this.y = Math.min(bounds.h - 6, Math.max(bounds.top + this.height * 0.4, this.y));
+    // saut
+    if (input.jump && this.z === 0) { this.vz = 900; input.jump = false; }
+    if (this.z > 0 || this.vz > 0) { this.vz -= 2600 * dt; this.z = Math.max(0, this.z + this.vz * dt); if (this.z === 0) this.vz = 0; }
+    // animation
+    if (this.moving) {
+      this.walkClock += dt;
+      this.frameClock += dt;
+      if (this.costumes.length > 1 && this.frameClock > 1 / this.fps) { this.frame++; this.frameClock = 0; }
+    } else {
+      this.walkClock = 0;
+      if (this.costumes.length > 1) this.frame = 0;
+    }
+  }
+
+  draw(ctx, t) {
+    const im = this.image; if (!im) return;
+    const h = this.height, w = this.width;
+    // ombre au sol
+    const shrink = 1 - Math.min(0.5, this.z / 400);
+    ctx.save();
+    ctx.fillStyle = "rgba(40, 25, 5, .18)";
+    ctx.beginPath(); ctx.ellipse(this.x, this.y, w * 0.38 * shrink, h * 0.05 * shrink, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // marche : avec un seul costume, on dandine (bascule + rebond) ; au repos, on « respire »
+    let rot = 0, bob = 0, sx = 1, sy = 1;
+    if (this.moving && this.costumes.length <= 1) {
+      const p = this.walkClock * 11;
+      rot = Math.sin(p) * 0.09;
+      bob = Math.abs(Math.sin(p)) * h * 0.05;
+    } else if (!this.moving && this.z === 0) {
+      sy = 1 + Math.sin(t * 2.2) * 0.018; sx = 1 - Math.sin(t * 2.2) * 0.01;
+    }
+    if (this.z > 0) { sy = 1 + Math.min(0.08, this.vz / 9000); sx = 2 - sy; }
+
+    ctx.save();
+    ctx.translate(this.x, this.y - this.z - bob);
+    ctx.rotate(rot);
+    ctx.scale(sx * this.facing * this.flipBase, sy);
+    ctx.drawImage(im, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+}
+
+/* ------------------------------------------------------------------ jeu */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = canvas.width, H = canvas.height, HORIZON = H * 0.42;
+const hero = new Sprite();
+let decor = null;
+const input = { left: 0, right: 0, up: 0, down: 0, jump: false };
+const ui = { size: document.getElementById("size"), speed: document.getElementById("speed"), fps: document.getElementById("fps") };
+
+const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
+               KeyA: "left", KeyD: "right", KeyW: "up", KeyS: "down", KeyQ: "left", KeyZ: "up" };
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && !KEYS[e.code]) return;
+  if (KEYS[e.code]) { input[KEYS[e.code]] = 1; e.preventDefault(); }
+  if (e.code === "Space") { input.jump = true; e.preventDefault(); }
+  if (e.code === "KeyR") hero.flipBase *= -1;
+});
+addEventListener("keyup", e => { if (KEYS[e.code]) input[KEYS[e.code]] = 0; });
+addEventListener("blur", () => Object.assign(input, { left: 0, right: 0, up: 0, down: 0 }));
+
+function drawBackground() {
+  if (decor) {
+    const s = Math.max(W / decor.naturalWidth, H / decor.naturalHeight);
+    const dw = decor.naturalWidth * s, dh = decor.naturalHeight * s;
+    ctx.drawImage(decor, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    return;
+  }
+  const sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
+  sky.addColorStop(0, "#cfe8ff"); sky.addColorStop(1, "#eef7ff");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HORIZON);
+  const ground = ctx.createLinearGradient(0, HORIZON, 0, H);
+  ground.addColorStop(0, "#d9efc0"); ground.addColorStop(1, "#b9de92");
+  ctx.fillStyle = ground; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1;
+  for (let x = -W; x < W * 2; x += 60) { ctx.beginPath(); ctx.moveTo(W / 2 + (x - W / 2) * 0.25, HORIZON); ctx.lineTo(x, H); ctx.stroke(); }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  hero.height = H * ui.size.value / 100;
+  hero.fps = +ui.fps.value;
+  hero.update(dt, input, +ui.speed.value, { w: W, h: H, top: decor ? 0 : HORIZON });
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  if (hero.costumes.length) hero.draw(ctx, now / 1000);
+  else {
+    ctx.fillStyle = "#7a7064"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("Choisis un héros à droite, ou glisse un PNG ici", W / 2, H / 2);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------ panneau */
+const spritesEl = document.getElementById("sprites"), decorsEl = document.getElementById("decors");
+document.getElementById("fpsv").textContent = ui.fps.value + "/s";
+ui.fps.oninput = () => document.getElementById("fpsv").textContent = ui.fps.value + "/s";
+document.getElementById("flip").onclick = () => { hero.flipBase *= -1; canvas.focus(); };
+document.getElementById("center").onclick = () => { hero.x = W / 2; hero.y = H * 0.8; canvas.focus(); };
+["size", "speed", "fps"].forEach(id => ui[id].addEventListener("change", () => canvas.focus()));
+
+function refreshMarks() {
+  for (const el of spritesEl.children) {
+    const i = hero.costumes.indexOf(el._img);
+    el.classList.toggle("on", i >= 0);
+    el.querySelector(".n").textContent = i >= 0 && hero.costumes.length > 1 ? i + 1 : "";
+  }
+}
+function addSpriteThumb(img, title) {
+  const el = document.createElement("div");
+  el.className = "thumb"; el.title = title; el._img = img;
+  el.innerHTML = '<span class="n"></span>'; el.prepend(img.cloneNode());
+  el.onclick = e => {
+    if (e.shiftKey || e.metaKey || e.ctrlKey) {
+      const i = hero.costumes.indexOf(img);
+      if (i >= 0 && hero.costumes.length > 1) hero.costumes.splice(i, 1); else if (i < 0) hero.costumes.push(img);
+    } else {
+      hero.costumes = [img]; hero.flipBase = 1;
+    }
+    hero.frame = 0; refreshMarks(); canvas.focus();
+  };
+  spritesEl.appendChild(el);
+  return el;
+}
+function addDecorThumb(img, title) {
+  const el = document.createElement("div");
+  el.className = "thumb"; el.title = title;
+  el.appendChild(img.cloneNode());
+  el.onclick = () => {
+    const on = decor === img;
+    decor = on ? null : img;
+    for (const c of decorsEl.children) c.classList.remove("on");
+    if (!on) el.classList.add("on");
+    canvas.focus();
+  };
+  decorsEl.appendChild(el);
+}
+
+async function init() {
+  const manifest = await loadManifest();
+  if (!manifest.length) {
+    spritesEl.insertAdjacentHTML("beforebegin", `<div class="empty">Aucun sprite trouvé dans <code>${OUT}</code>.<br>Lance
+      <code>uv run d2j-detourer tes-photos/*.jpg -o out/</code> puis recharge, ou glisse des PNG sur la page.</div>`);
+  }
+  let firstHero = null, preferred = null;
+  for (const entry of manifest) {
+    for (const f of entry.sprites) {
+      try {
+        const img = await loadImage(OUT + entry.dir + "/" + f);
+        addSpriteThumb(img, entry.name + " · " + f);
+        firstHero ??= img;
+        if (entry.name.includes("tooth-fairy")) preferred ??= img;
+      } catch {}
+    }
+    if (entry.decor) {
+      try { addDecorThumb(await loadImage(OUT + entry.dir + "/" + entry.decor), entry.name); } catch {}
+    }
+  }
+  if (!decorsEl.children.length) decorsEl.insertAdjacentHTML("beforebegin", '<div class="empty">Pas encore de décor (dessin pleine page).</div>');
+  if (preferred || firstHero) { hero.costumes = [preferred || firstHero]; refreshMarks(); }
+  hero.x = W / 2; hero.y = H * 0.8;
+  canvas.focus();
+}
+
+/* glisser-déposer de PNG */
+let dragDepth = 0;
+addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  for (const file of e.dataTransfer.files) {
+    if (!file.type.startsWith("image/")) continue;
+    const img = await loadImage(URL.createObjectURL(file));
+    const el = addSpriteThumb(img, file.name);
+    if (spritesEl.children.length === 1 || !hero.costumes.length) el.click();
+  }
+});
+
+init();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

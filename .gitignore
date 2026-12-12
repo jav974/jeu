@@ -1,0 +1,6 @@
+.venv/
+out/
+__pycache__/
+photos/
+.DS_Store
+node_modules/

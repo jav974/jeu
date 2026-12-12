@@ -1,0 +1,18 @@
+[project]
+name = "dessin2jeu"
+version = "0.1.0"
+description = "Des dessins sur papier transformés en jeu vidéo"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=2.0",
+    "opencv-python-headless>=4.10",
+]
+
+[project.scripts]
+d2j-detourer = "dessin2jeu.detourage:main"
+d2j-scratch = "dessin2jeu.scratch:main"
+d2j-editeur = "dessin2jeu.editeur:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
