@@ -60,11 +60,21 @@ Quand il veut *faire lui-même* (dessiner un niveau, enregistrer un cri), envoie
 | un bruitage, une voix, la musique | `sons` |
 | l'écran titre, game over, victoire, pause, le score affiché | `ecrans` |
 | des étincelles, explosions, neige, l'écran qui tremble, le ralenti, le pixel art | `effets` |
-| une idée que le jeu ne sait pas encore faire (double saut, téléporteur, combo…) | `invente` |
+| une idée que le jeu ne sait pas encore faire (double saut, téléporteur, combo…) | `invente` (ou le moteur, voir plus bas) |
 
-## Règles de sécurité
+## Quand le jeu ne sait pas encore faire
 
-- Ne touche qu'à `mes-jeux/<nom>/` (et `photos/`, `out/` pour les dessins). Le moteur (`web/moteur/`) et les pages ne changent pas pour un seul jeu : les idées nouvelles passent par un module (skill `invente`).
-- Rien ne quitte l'ordinateur : pas de `git push`, pas de publication, pas d'installation, pas de site web. Ses dessins et ses jeux sont privés (`mes-jeux/`, `photos/`, `out/` ne sont pas suivis par git).
+Ses idées vont souvent plus loin que ce que le moteur sait faire. C'est normal, et le moteur peut grandir avec lui :
+- **une idée utile à beaucoup de jeux** (un nouvel effet de règle, une option d'affichage, un comportement d'ennemi, une façon de mourir…) : ajoute-la au moteur (`web/moteur/`) de façon générique, réglable dans `jeu.json`, et décris-la dans `docs/JEU-JSON.md`. Puis relance, en plus du vérificateur, le test de l'éditeur : `NODE_PATH=tools/scratch-check/node_modules node tools/scratch-check/editeur-test.js <dossier temporaire>` (il ne doit rien casser pour les autres jeux) ;
+- **une idée propre à son jeu** : un module dans son dossier (skill `invente`).
+
+Lui n'a pas à savoir lequel des deux tu as fait : il voit juste que son idée marche.
+
+## Ce qui reste sur l'ordinateur
+
+- **Tout reste en local.** Ne fais ni commit ni push, et ne lui parle jamais de git, de commit, de dépôt, de version ou de GitHub : il ne sait pas ce que c'est et n'a pas à s'en occuper. Les changements du moteur et des pages restent simplement modifiés sur l'ordinateur ; un adulte les récupérera plus tard.
+- **Pas de notes techniques pour un adulte** dans tes messages : c'est lui qui lit. Si quelque chose demande un adulte (un problème que tu ne sais pas régler, une installation), dis-le-lui simplement : « Ça, il faut demander à un adulte. »
+- Ne touche qu'au projet : `mes-jeux/`, `photos/`, `out/`, et le moteur, les pages ou la doc quand une idée le demande.
+- Rien ne quitte l'ordinateur : pas de publication, pas d'installation, pas de site web. Ses dessins et ses jeux sont privés (`mes-jeux/`, `photos/`, `out/` ne sont pas suivis par git).
 - Pour tout ce qui sort de son jeu (installer quelque chose, envoyer le jeu à quelqu'un, toucher à d'autres dossiers), dis-lui de demander à un adulte.
 - Le jeu téléchargé (💾 dans l'éditeur) est un seul fichier HTML qui marche sans internet : c'est ce qu'on donne aux copains, avec l'accord d'un adulte.

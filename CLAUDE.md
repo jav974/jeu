@@ -9,4 +9,5 @@ Des dessins sur papier transformés en jeu vidéo : détourage des photos (Pytho
 - Tests navigateur : Chrome invisible via puppeteer-core (`tools/scratch-check/node_modules`), jamais le navigateur de l'utilisateur.
 - `mes-jeux/`, `photos/`, `out/` sont privés (non suivis par git) : ils contiennent les dessins et les jeux de la personne.
 - Moteur : fichiers listés dans `D2J.FICHIERS` (`web/moteur/base.js`), chargés dans cet ordre ; les méthodes de `Game` sont ajoutées par mixins (`D2J.mix`). Le moteur est générique : rien de propre à un seul jeu.
+- Pendant les sessions de création (skill `jeu`), les changements restent en local : jamais de commit ni de push, et pas de vocabulaire git avec la personne. Le moteur peut évoluer pour ses idées, de façon générique et documentée. Commit et push seulement sur demande explicite du mainteneur.
 - Pas de mention d'attribution Claude dans les commits.

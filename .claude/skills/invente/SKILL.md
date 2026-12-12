@@ -34,5 +34,6 @@ Il signale un module qui a une erreur. Le robot ne connaît pas les nouvelles to
 
 ## Limites
 
-- Ne modifie pas le moteur (`web/moteur/`) pour un seul jeu.
+- Une idée qui servirait à beaucoup de jeux (un nouvel effet, une option) va plutôt dans le moteur, de façon générique et documentée (voir « Quand le jeu ne sait pas encore faire » dans le skill `jeu`). Un module, c'est pour ce qui est propre à son jeu.
+- Pas de commit ni de push, et pas de mots comme git ou version avec lui : tout reste sur l'ordinateur.
 - Une idée trop grosse (un jeu de course, du multijoueur en ligne…) : propose une version réalisable qui garde ce qui l'amuse, en une ou deux étapes.
