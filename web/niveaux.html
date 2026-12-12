@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dessin2jeu · les niveaux</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🗺️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="commun.css">
+<style>
+  .typebadge { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  /* la rangée des niveaux */
+  .levels { display: flex; gap: 10px; padding: 0 20px 12px; overflow-x: auto; align-items: stretch; }
+  .lvl { flex: 0 0 auto; width: 168px; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 6px; cursor: pointer; position: relative; text-align: left; }
+  .lvl:hover { border-color: var(--accent); }
+  .lvl.on { border-color: var(--accent); background: var(--accent-soft); }
+  .lvl canvas { display: block; width: 100%; height: 66px; border-radius: 8px; background: #d9efc0; }
+  .lvl .name { font-weight: 700; font-size: 14px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lvl .name b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-right: 4px; }
+  .lvl.on .name b { background: var(--accent); }
+  .lvl .warn { position: absolute; top: 2px; right: 6px; font-size: 16px; }
+  .lvl.add { display: grid; place-items: center; border-style: dashed; color: var(--muted); font-weight: 700; font-size: 15px; min-height: 100px; }
+  .lvl.add:hover { color: var(--accent); }
+  /* les trois colonnes */
+  main.work { display: grid; grid-template-columns: 200px minmax(0, 1fr) 300px; gap: 16px; padding: 0 20px 20px; align-items: start; }
+  body.testing main.work { grid-template-columns: minmax(0, 1fr) 300px; }
+  body.testing .tools, body.testing #editPane { display: none; }
+  body:not(.testing) #testPane { display: none; }
+  .tools { position: sticky; top: 10px; }
+  .palette { display: grid; gap: 2px; }
+  .palette button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 4px 8px; border-radius: 10px; border: 2px solid transparent; background: #fff; font-weight: 600; font-size: 14px; min-width: 0; }
+  .palette button:hover { border-color: var(--line); }
+  .palette button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .palette .ico { width: 26px; height: 26px; display: grid; place-items: center; font-size: 19px; flex: 0 0 26px; }
+  .palette .ico img { max-width: 26px; max-height: 26px; object-fit: contain; }
+  .toolhint { font-size: 13px; color: var(--muted); margin: 6px 2px 0; min-height: 36px; line-height: 1.3; }
+  .tools .seg { display: flex; flex-wrap: wrap; margin-top: 6px; } .tools .seg button { flex: 1; padding: 6px 2px; font-size: 13px; white-space: nowrap; }
+  .undo { display: flex; gap: 6px; margin-top: 8px; } .undo button { flex: 1; white-space: nowrap; padding: 6px 4px; font-size: 14px; } .undo button#redo { flex: 0 0 44px; }
+  /* la carte */
+  .mapwrap { overflow: auto; border-radius: 14px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(60, 40, 10, .10); max-height: calc(100vh - 170px); }
+  .mapwrap::-webkit-scrollbar { width: 14px; height: 14px; }
+  .mapwrap::-webkit-scrollbar-thumb { background: #d9cbb4; border-radius: 8px; border: 3px solid #fff; }
+  .mapwrap::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  .mapwrap::-webkit-scrollbar-track { background: #fff; }
+  #map { display: block; cursor: crosshair; touch-action: none; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 2px; font-size: 14px; }
+  .bar .grp { display: inline-flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 3px 4px 3px 10px; }
+  .bar .grp b { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  .bar .grp button { padding: 3px 10px; }
+  .problems { display: grid; gap: 6px; }
+  .pb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: #fff4e6; border: 1px solid #ffd8a8; font-size: 15px; }
+  .pb.ok { background: #ebfbee; border-color: #b2f2bb; }
+  .pb.info { background: #e7f5ff; border-color: #a5d8ff; }
+  .pb button { margin-left: auto; }
+  .pb.other { cursor: pointer; font-size: 13px; padding: 5px 12px; }
+  /* à droite */
+  .side .row > label { flex-basis: 70px; }
+  .side input#nom { font-size: 16px; font-weight: 700; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; } .btns button { flex: 1; white-space: nowrap; }
+  .decors { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; max-height: 240px; overflow: auto; padding: 2px; }
+  .decors .thumb { aspect-ratio: 16 / 10; }
+  .decors .thumb img { object-fit: cover; border-radius: 6px; }
+  .decors .thumb .txt { font-size: 12px; text-align: center; color: var(--muted); line-height: 1.2; }
+  .decors .thumb.same { background: linear-gradient(#bfe1ff, #eef7ff 60%, #d9efc0 60%); }
+  /* tester */
+  .testbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .keys { color: var(--muted); display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+  /* aucun niveau */
+  .empty { max-width: 720px; margin: 30px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 28px 32px; text-align: center; }
+  .empty h2 { margin: 0 0 10px; font-size: 26px; }
+  .empty p { font-size: 17px; line-height: 1.5; color: var(--ink); }
+  .empty .cmp { display: flex; gap: 14px; justify-content: center; margin: 18px 0; }
+  .empty .cmp div { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 15px; flex: 1; }
+  .empty .cmp div span { font-size: 30px; display: block; }
+  /* fenêtre « quel genre de niveau ? » */
+  .modal { position: fixed; inset: 0; background: rgba(43, 38, 32, .45); display: grid; place-items: center; z-index: 40; }
+  .modal[hidden] { display: none; }
+  .modal .box { background: var(--panel); border-radius: 20px; padding: 20px 22px; width: min(860px, 94vw); max-height: 92vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .modal h2 { margin: 0 0 14px; font-size: 22px; }
+  .tpls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tpl { text-align: left; padding: 10px; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
+  .tpl:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .tpl canvas { display: block; width: 100%; height: 110px; border-radius: 8px; margin-bottom: 6px; }
+  .tpl b { font-size: 16px; } .tpl span { display: block; color: var(--muted); font-size: 13px; }
+  .modal .foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+  @media (max-width: 1100px) { main.work { grid-template-columns: 170px minmax(0, 1fr); } .side { grid-column: 1 / -1; } body.testing main.work { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">🎨 dessin2jeu</span>
+  <select id="jeu" aria-label="Quel jeu ?"></select>
+  <span class="typebadge" id="typeBadge"></span>
+  <span class="spacer"></span>
+  <button id="tester" class="primary big">▶ Tester ce niveau</button>
+</header>
+<nav class="tabs" id="tabs"></nav>
+
+<div class="empty" id="empty" hidden>
+  <h2>🗺️ Ton jeu n'a pas encore de niveaux</h2>
+  <p id="emptyTxt"></p>
+  <div class="cmp">
+    <div><span>🌳</span><b>Sans niveau</b><br>le héros joue sur un terrain libre, toujours le même.</div>
+    <div><span>🗺️</span><b>Avec des niveaux</b><br>tu dessines le monde : murs, pièges, objets, ennemis… et une porte 🚪 pour passer au niveau suivant !</div>
+  </div>
+  <button class="primary big" id="first">➕ Créer mon premier niveau</button>
+</div>
+
+<div id="editor" hidden>
+  <div class="levels" id="levels"></div>
+  <main class="work">
+    <section class="card tools">
+      <h2>🖌️ Je pose…</h2>
+      <div class="palette" id="palette"></div>
+      <div class="toolhint" id="toolhint"></div>
+      <div class="seg" id="mode">
+        <button data-mode="crayon" title="Peindre case par case">✏️ Crayon</button>
+        <button data-mode="rect" title="Remplir un rectangle (ou garde Maj appuyée)">▭ Rectangle</button>
+      </div>
+      <div class="undo">
+        <button id="undo" title="Annuler (Ctrl+Z)">↩️ Annuler</button>
+        <button id="redo" title="Refaire (Ctrl+Y)">↪️</button>
+      </div>
+    </section>
+
+    <div class="center">
+      <div id="editPane">
+        <div class="mapwrap" id="wrap"><canvas id="map"></canvas></div>
+        <div class="bar">
+          <span class="grp">↔️ Largeur <button id="colMinus" title="Enlever une colonne">➖</button><b id="colN"></b><button id="colPlus" title="Ajouter une colonne">➕</button></span>
+          <span class="grp">↕️ Hauteur <button id="rowMinus" title="Enlever une ligne">➖</button><b id="rowN"></b><button id="rowPlus" title="Ajouter une ligne">➕</button></span>
+          <button id="screenPlus">➕ un écran de plus →</button>
+          <span class="spacer"></span>
+          <span class="hint" id="screens"></span>
+          <button id="zoomOut" title="Voir plus petit">🔍➖</button><button id="zoomIn" title="Voir plus grand">🔍➕</button>
+        </div>
+        <div class="problems" id="problems"></div>
+      </div>
+      <div id="testPane">
+        <div class="testbar">
+          <button id="retour" class="primary big">✏️ Retour à la carte</button>
+          <button id="rejouer">↺ Recommencer le niveau</button>
+          <span class="keys" id="keys"></span>
+        </div>
+        <canvas id="game" class="game" width="960" height="540" tabindex="0"></canvas>
+      </div>
+    </div>
+
+    <aside class="side">
+      <section class="card">
+        <h2>📝 Ce niveau</h2>
+        <div class="row"><label>Son nom</label><input type="text" id="nom" placeholder="Niveau 1" maxlength="40"></div>
+        <div class="btns" style="margin-top:10px">
+          <button id="left" title="Le jouer plus tôt">⬅️ Avant</button>
+          <button id="right" title="Le jouer plus tard">Après ➡️</button>
+        </div>
+        <div class="btns" style="margin-top:6px">
+          <button id="dup">📄 Copier</button>
+          <button id="del">🗑 Supprimer</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>🏞️ Le décor <span class="right hint" id="decorName"></span></h2>
+        <div class="decors" id="decors"></div>
+      </section>
+      <section class="card">
+        <h2>🎵 La musique <span class="right hint" id="musiqueJeu"></span></h2>
+        <div class="row"><select id="musique"></select><button id="ecouter" title="Écouter">▶</button></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="box">
+    <h2>✨ Quel genre de niveau ?</h2>
+    <div class="tpls" id="tpls"></div>
+    <div class="foot"><button id="cancelTpl">Annuler</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>window.D2J = window.D2J || {};</script>
+<script src="moteur/base.js"></script>
+<script src="moteur/sons.js"></script>
+<script src="moteur/acteurs.js"></script>
+<script src="moteur/jeu.js"></script>
+<script src="moteur/monde.js"></script>
+<script src="moteur/effets.js"></script>
+<script src="moteur/combat.js"></script>
+<script src="moteur/ecrans.js"></script>
+<script src="commun.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const toast = (...a) => D2Web.toast(...a);
+const { W, H, T } = D2J;
+const COLS = 16, ROWS = 9; // un écran
+const CONNUES = ".#=^PHoeBv~*";
+
+/* ------------------------------------------------------------------ les outils */
+const TOOLS = [
+  { ch: "#", ico: "🧱", nom: "Mur", key: "1", aide: { plateforme: "Le sol et les blocs : on marche dessus.", attrape: "Un mur : on ne peut pas passer." } },
+  { ch: "=", ico: "➖", nom: "Plateforme", key: "2", aide: { plateforme: "Une plateforme fine : on saute à travers par en dessous.", attrape: "Une petite barrière." } },
+  { ch: "^", ico: "🔺", nom: "Piques", key: "3", aide: "Aïe ! On perd une vie si on les touche." },
+  { ch: "~", ico: "💧", nom: "Eau", key: "4", aide: { plateforme: "Si on tombe dedans : aïe !", attrape: "De l'eau : on ne peut pas la traverser." } },
+  { ch: "P", ico: "🚪", nom: "Porte", key: "5", aide: "On passe au niveau suivant. Au dernier niveau : gagné !" },
+  { ch: "H", ico: "🧚", nom: "Départ du héros", key: "6", aide: "Là où le héros commence. Il n'y en a qu'un !" },
+  { ch: "o", ico: "⭐", nom: "Objet", key: "7", aide: "Un objet à attraper." },
+  { ch: "e", ico: "👾", nom: "Ennemi", key: "8", aide: "Un ennemi (un de tes ennemis, au hasard)." },
+  { ch: "B", ico: "🐉", nom: "Boss", key: "9", aide: "Le grand méchant du niveau." },
+  { ch: "v", ico: "❤️", nom: "Cœur", key: "0", aide: "Une vie en plus quand on l'attrape." },
+  { ch: ".", ico: "🧽", nom: "Gomme", key: "G", aide: "Efface les cases. (Le clic droit efface aussi.)" },
+];
+const ICO = { H: "🧚", o: "⭐", "*": "⭐", e: "👾", B: "🐉", v: "❤️" };
+
+/* ------------------------------------------------------------------ les modèles de niveaux */
+const MODELES = {
+  plateforme: [
+    { emoji: "🌱", nom: "Tout vide", aide: "Juste le sol : à toi de tout dessiner !", carte: [
+      "................", "................", "................", "................", "................",
+      "................", "................", ".H..............", "################"] },
+    { emoji: "🪜", nom: "Les escaliers", aide: "Grimpe de plateforme en plateforme jusqu'à la porte.", carte: [
+      "................................",
+      "......................o.......P.",
+      "..........................######",
+      "....................o.....######",
+      "..................=======.######",
+      "...........o..............######",
+      "..........=====...........######",
+      "H....o..........^^..e.....######",
+      "################################"] },
+    { emoji: "🌊", nom: "Le grand plongeon", aide: "Saute par-dessus l'eau sans tomber dedans !", carte: [
+      "................................",
+      "................................",
+      "................................",
+      "........o..........o............",
+      ".......===........===...........",
+      "................................",
+      "H...o.......e..........e...v..P.",
+      "#######~~~#######~~~#######~####",
+      "#######~~~#######~~~#######~####"] },
+    { emoji: "🐉", nom: "L'arène du boss", aide: "Un seul écran et un boss à battre.", carte: [
+      "................", "................", "..o..........o..", ".===........===.", ".......v........",
+      ".....======.....", "................", "H.............B.", "################"] },
+  ],
+  attrape: [
+    { emoji: "🌱", nom: "Tout vide", aide: "Des murs tout autour : à toi de remplir !", carte: [
+      "################", "#..............#", "#..............#", "#..............#", "#.......H......#",
+      "#..............#", "#..............#", "#..............#", "################"] },
+    { emoji: "🌀", nom: "Le labyrinthe", aide: "Trouve le chemin jusqu'à la porte.", carte: [
+      "################################",
+      "#H.....#.......o.......#......P#",
+      "#......#...............#.......#",
+      "#..o...#....######.....#...e...#",
+      "#......#....#....#.....#.......#",
+      "#...........#.o..#.............#",
+      "#.....e.....#....#......o......#",
+      "#...........#..........#.......#",
+      "################################"] },
+    { emoji: "🏝️", nom: "L'île", aide: "Une île entourée d'eau, avec des trésors.", carte: [
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~......~~~~~~~~~~~~~~~~......~~",
+      "~..H..o..~~~~~~~~~~~~~~...o..P.~",
+      "~.........................e....~",
+      "~...o.....~~~~~..o..~~~~~......~",
+      "~.........................v....~",
+      "~..o...e.~~~~~~~~~~~~~~....o...~",
+      "~~......~~~~~~~~~~~~~~~~......~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"] },
+    { emoji: "🐉", nom: "L'arène du boss", aide: "Un seul écran et un boss à battre.", carte: [
+      "################", "#..............#", "#.o..........o.#", "#.....####.....#", "#H...v....B....#",
+      "#.....####.....#", "#.o..........o.#", "#..............#", "################"] },
+  ],
+};
+
+/* ------------------------------------------------------------------ état */
+let jeu = null;            // le jeu ouvert (normalisé)
+let sel = 0;               // le niveau choisi
+let tool = "#", rectMode = false, zoom = 1;
+let undoStack = [], redoStack = [];
+let stroke = null, hover = null, pendingReload = null;
+let library = [];
+const imgs = { heros: null, objets: [], ennemis: [], boss: null, tuiles: {}, decor: null, decors: new Map() };
+const plat = () => jeu.type === "plateforme";
+const lvl = () => (jeu && jeu.niveaux[sel]) || null;
+const PROTO = D2J.Game.prototype;
+
+/* ------------------------------------------------------------------ la carte : lire, écrire */
+function lignes(n) { // la carte en lignes de même longueur (comme le moteur la lit)
+  const rows = (Array.isArray(n && n.carte) ? n.carte : []).map(r => String(r));
+  if (!rows.length) return Array(ROWS).fill(".".repeat(COLS));
+  const w = Math.max(1, ...rows.map(r => r.length));
+  return rows.map(r => r.padEnd(w, "."));
+}
+function rendreRect(n) { n.carte = lignes(n); }
+function setCell(n, x, y, ch) {
+  const rows = n.carte; if (!rows[y] || x < 0 || x >= rows[y].length || rows[y][x] === ch) return false;
+  if (ch === "H") for (let j = 0; j < rows.length; j++) if (rows[j].includes("H")) rows[j] = rows[j].replaceAll("H", ".");
+  rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1);
+  return true;
+}
+
+/* ------------------------------------------------------------------ annuler / refaire */
+const photo = () => ({ niveaux: JSON.stringify(jeu.niveaux), sel });
+function pushUndo(p = photo()) { undoStack.push(p); if (undoStack.length > 120) undoStack.shift(); redoStack = []; renderUndo(); }
+function restore(p) { jeu.niveaux = JSON.parse(p.niveaux); sel = Math.max(0, Math.min(p.sel, jeu.niveaux.length - 1)); loadDecors(); changed(true); }
+function doUndo() { if (!undoStack.length) return; redoStack.push(photo()); restore(undoStack.pop()); renderUndo(); }
+function doRedo() { if (!redoStack.length) return; undoStack.push(photo()); restore(redoStack.pop()); renderUndo(); }
+function renderUndo() { $("#undo").disabled = !undoStack.length; $("#redo").disabled = !redoStack.length; }
+
+/* ------------------------------------------------------------------ enregistrer */
+function changed(all = false) { // après chaque modification
+  D2Web.enregistrer(jeu);
+  dirty = true;
+  if (all) renderAll(); else { renderCards(); renderSize(); drawMap(); renderProblems(); }
+}
+
+/* ------------------------------------------------------------------ images du jeu */
+const loadOne = async src => { if (!src) return null; try { return await D2J.loadImg(src); } catch { return null; } };
+async function loadImages() {
+  const enImg = e => e && typeof e === "object" ? e.image : e;
+  const [heros, objets, ennemis, boss, decor] = await Promise.all([
+    loadOne(jeu.heros[0]), Promise.all(jeu.objets.map(loadOne)), Promise.all(jeu.ennemis.map(e => loadOne(enImg(e)))),
+    loadOne(jeu.boss && jeu.boss.image), loadOne(jeu.decor)]);
+  Object.assign(imgs, { heros, objets: objets.filter(Boolean), ennemis: ennemis.filter(Boolean), boss, decor, tuiles: {} });
+  for (const [k, v] of Object.entries(jeu.tuiles || {})) if (v && v.image) imgs.tuiles[k] = await loadOne(v.image);
+  await loadDecors();
+}
+async function loadDecors() {
+  const todo = jeu.niveaux.map(n => n.decor).filter(s => s && !imgs.decors.has(s));
+  if (!todo.length) return;
+  await Promise.all(todo.map(async s => imgs.decors.set(s, await loadOne(s))));
+  dirty = true; drawMap(); renderCards();
+}
+const decorOf = n => (n && n.decor && imgs.decors.get(n.decor)) || imgs.decor;
+
+/* ------------------------------------------------------------------ dessiner une carte (comme dans le jeu) */
+function paintLevel(g, n, cs, opts = {}) {
+  const rows = lignes(n), cols = rows[0].length, R = rows.length, P = plat();
+  const fake = { world: { kind: P ? "plat-niveau" : "dessus-niveau", grid: rows }, plat: P, setup: jeu, imgs: { tuiles: imgs.tuiles } };
+  g.save(); g.scale(cs / T, cs / T);
+  g.beginPath(); g.rect(0, 0, cols * T, R * T); g.clip();
+  // le fond, écran par écran (en vue de côté, calé sur le bas comme la caméra)
+  const decor = decorOf(n), nx = Math.ceil(cols / COLS), ny = Math.ceil(R / ROWS);
+  for (let sx = 0; sx < nx; sx++) for (let sy = 0; sy < ny; sy++) {
+    g.save(); g.translate(sx * W, P ? R * T - (sy + 1) * H : sy * H);
+    try { PROTO.background.call(fake, g, D2J.BG.dessin, decor); } catch { g.fillStyle = "#d9efc0"; g.fillRect(0, 0, W, H); }
+    if (decor) { g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(0, 0, W, H); } // un voile léger : les cases restent bien visibles
+    g.restore();
+  }
+  // les cases, avec le dessin du moteur
+  for (let y = 0; y < R; y++) for (let x = 0; x < cols; x++) {
+    const ch = rows[y][x];
+    if ("#=^~P".includes(ch)) { try { PROTO.drawTile.call(fake, g, ch, x, y); } catch {} }
+    else if (!CONNUES.includes(ch)) { g.fillStyle = "rgba(224,49,49,.35)"; g.fillRect(x * T, y * T, T, T); }
+  }
+  // les personnages
+  for (let y = 0; y < R; y++) for (let x = 0; x < cols; x++) { const ch = rows[y][x]; if (ICO[ch]) drawThing(g, ch, x, y); }
+  if (opts.grid) drawGrid(g, cols, R, cs);
+  g.restore();
+}
+function drawThing(g, ch, x, y, alpha = 1) {
+  const pickBy = list => list.length ? list[(x * 7 + y * 3) % list.length] : null;
+  const img = ch === "H" ? imgs.heros : ch === "o" || ch === "*" ? pickBy(imgs.objets) : ch === "e" ? pickBy(imgs.ennemis) : ch === "B" ? imgs.boss : null;
+  const big = ch === "B" ? 2 : ch === "H" ? 1.3 : ch === "v" ? .8 : 1;
+  const bw = T * (ch === "B" ? 2 : 1.1), bh = T * big;
+  const cx = x * T + T / 2, foot = (y + 1) * T - (plat() && (ch === "o" || ch === "*" || ch === "v") ? T * .15 : 2);
+  g.save(); g.globalAlpha = alpha;
+  if (!plat() && ch !== "o" && ch !== "*" && ch !== "v") { // petite ombre en vue de dessus
+    g.fillStyle = "rgba(0,0,0,.15)"; g.beginPath(); g.ellipse(cx, foot - 3, bw * .3, 6, 0, 0, Math.PI * 2); g.fill();
+  }
+  if (img) {
+    const s = Math.min(bw / img.naturalWidth, bh / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+    g.drawImage(img, cx - w / 2, foot - h, w, h);
+  } else {
+    g.font = `${Math.round(bh * .8)}px system-ui, "Apple Color Emoji", sans-serif`; g.textAlign = "center"; g.textBaseline = "bottom"; g.fillStyle = "#000";
+    g.fillText(ICO[ch], cx, foot + bh * .06);
+  }
+  g.restore();
+}
+function screenRowLines(R) { // où passent les bords d'écran, en hauteur
+  const out = [];
+  if (plat()) for (let y = R - ROWS; y > 0; y -= ROWS) out.push(y); else for (let y = ROWS; y < R; y += ROWS) out.push(y);
+  return out;
+}
+function drawGrid(g, cols, R, cs) {
+  const px = T / cs; // un pixel de l'écran, en coordonnées du jeu
+  g.strokeStyle = "rgba(43,38,32,.13)"; g.lineWidth = px; g.beginPath();
+  for (let x = 1; x < cols; x++) { g.moveTo(x * T, 0); g.lineTo(x * T, R * T); }
+  for (let y = 1; y < R; y++) { g.moveTo(0, y * T); g.lineTo(cols * T, y * T); }
+  g.stroke();
+  // les bords d'écran : pointillés
+  g.save(); g.strokeStyle = "rgba(232,89,12,.95)"; g.lineWidth = 3 * px; g.setLineDash([10 * px, 7 * px]); g.beginPath();
+  for (let x = COLS; x < cols; x += COLS) { g.moveTo(x * T, 0); g.lineTo(x * T, R * T); }
+  for (const y of screenRowLines(R)) { g.moveTo(0, y * T); g.lineTo(cols * T, y * T); }
+  g.stroke(); g.restore();
+  // « écran 1 », « écran 2 »…
+  const n = Math.ceil(cols / COLS);
+  if (n > 1) {
+    g.font = `700 ${13 * px}px ui-rounded, system-ui, sans-serif`; g.textAlign = "left"; g.textBaseline = "top";
+    for (let i = 0; i < n; i++) {
+      const t = `📺 écran ${i + 1}`, x = i * COLS * T + 6 * px, y = 5 * px, w = g.measureText(t).width;
+      g.fillStyle = "rgba(255,255,255,.8)"; g.beginPath(); g.roundRect(x - 3 * px, y - 2 * px, w + 6 * px, 18 * px, 6 * px); g.fill();
+      g.fillStyle = "#c2410c"; g.fillText(t, x, y);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ la grande carte */
+const map = $("#map"), wrap = $("#wrap"), mctx = map.getContext("2d");
+let base = document.createElement("canvas"), dirty = true, cs = 50;
+function cellSize(cols, rows) {
+  const cw = wrap.clientWidth || 900;
+  const top = wrap.getBoundingClientRect().top + scrollY;
+  const ch = Math.max(300, innerHeight - Math.max(150, top) - 110);
+  const fitW = Math.floor(cw / Math.min(cols, COLS)), fitH = Math.floor(ch / Math.min(rows, ROWS));
+  let s = Math.min(fitW, fitH, 64);
+  if (cols > COLS) { const all = Math.floor(cw / cols); s = all >= 22 ? Math.min(s, all) : Math.min(s, 30); } // tout voir si les cases restent assez grandes
+  return Math.max(12, Math.min(96, Math.round(s * zoom)));
+}
+function drawMap() {
+  const n = lvl(); if (!n || !jeu) return;
+  const rows = lignes(n), cols = rows[0].length, R = rows.length, dpr = devicePixelRatio || 1;
+  const s = cellSize(cols, R);
+  if (s !== cs) { cs = s; dirty = true; }
+  const w = cols * cs, h = R * cs;
+  if (map.width !== Math.round(w * dpr) || map.height !== Math.round(h * dpr)) { map.width = Math.round(w * dpr); map.height = Math.round(h * dpr); map.style.width = w + "px"; map.style.height = h + "px"; dirty = true; }
+  if (dirty) {
+    base.width = map.width; base.height = map.height;
+    const g = base.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintLevel(g, n, cs, { grid: true });
+    dirty = false;
+  }
+  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, map.width, map.height); mctx.drawImage(base, 0, 0);
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // le rectangle en cours, ou la case sous la souris
+  const ghost = stroke && stroke.rect ? stroke.ch : tool;
+  let r = null;
+  if (stroke && stroke.rect) r = { x0: Math.min(stroke.start.x, stroke.end.x), y0: Math.min(stroke.start.y, stroke.end.y), x1: Math.max(stroke.start.x, stroke.end.x), y1: Math.max(stroke.start.y, stroke.end.y) };
+  else if (hover) r = { x0: hover.x, y0: hover.y, x1: hover.x, y1: hover.y };
+  if (r) {
+    const er = ghost === ".";
+    mctx.fillStyle = er ? "rgba(224,49,49,.18)" : "rgba(232,89,12,.16)"; mctx.strokeStyle = er ? "#e03131" : "#e8590c"; mctx.lineWidth = 2.5;
+    mctx.fillRect(r.x0 * cs, r.y0 * cs, (r.x1 - r.x0 + 1) * cs, (r.y1 - r.y0 + 1) * cs);
+    mctx.setLineDash(stroke && stroke.rect ? [6, 4] : []); mctx.strokeRect(r.x0 * cs + 1, r.y0 * cs + 1, (r.x1 - r.x0 + 1) * cs - 2, (r.y1 - r.y0 + 1) * cs - 2); mctx.setLineDash([]);
+    if (!stroke && hover && !er) { // un aperçu de ce qu'on va poser
+      mctx.save(); mctx.scale(cs / T, cs / T); mctx.globalAlpha = .55;
+      const fake = { world: { kind: plat() ? "plat-niveau" : "dessus-niveau", grid: rows }, plat: plat(), setup: jeu, imgs: { tuiles: imgs.tuiles } };
+      if ("#=^~P".includes(ghost)) { try { PROTO.drawTile.call(fake, mctx, ghost, hover.x, hover.y); } catch {} }
+      else drawThing(mctx, ghost, hover.x, hover.y, .55);
+      mctx.restore();
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ peindre à la souris */
+function cellAt(e, clamp = false) {
+  const n = lvl(); if (!n) return null;
+  const rows = lignes(n), b = map.getBoundingClientRect();
+  let x = Math.floor((e.clientX - b.left) / cs), y = Math.floor((e.clientY - b.top) / cs);
+  if (clamp) { x = Math.max(0, Math.min(rows[0].length - 1, x)); y = Math.max(0, Math.min(rows.length - 1, y)); }
+  else if (x < 0 || y < 0 || x >= rows[0].length || y >= rows.length) return null;
+  return { x, y };
+}
+function paintLine(a, b) { // toutes les cases entre deux positions de la souris (pas de trous si on va vite)
+  const n = lvl(); let { x, y } = a; const dx = Math.abs(b.x - x), dy = -Math.abs(b.y - y), sx = x < b.x ? 1 : -1, sy = y < b.y ? 1 : -1;
+  let err = dx + dy;
+  for (let k = 0; k < 500; k++) {
+    if (setCell(n, x, y, stroke.ch)) { stroke.changed = true; dirty = true; }
+    if (x === b.x && y === b.y) break;
+    const e2 = 2 * err; if (e2 >= dy) { err += dy; x += sx; } if (e2 <= dx) { err += dx; y += sy; }
+  }
+}
+map.addEventListener("contextmenu", e => e.preventDefault());
+map.addEventListener("pointerdown", e => {
+  if (e.button !== 0 && e.button !== 2) return;
+  const n = lvl(), c = cellAt(e); if (!n || !c) return;
+  e.preventDefault(); map.setPointerCapture(e.pointerId);
+  const before = photo();
+  rendreRect(n);
+  stroke = { ch: e.button === 2 ? "." : tool, start: c, end: c, last: c, rect: rectMode || e.shiftKey, before, changed: false };
+  if (stroke.ch === "H") stroke.rect = false; // un seul départ : pas de rectangle
+  if (!stroke.rect) paintLine(c, c);
+  drawMap();
+});
+map.addEventListener("pointermove", e => {
+  const c = cellAt(e, !!stroke);
+  hover = stroke ? null : c;
+  if (stroke && c) {
+    if (stroke.rect) stroke.end = c;
+    else { paintLine(stroke.last, c); stroke.last = c; }
+  }
+  drawMap();
+});
+function endStroke() {
+  if (!stroke) return;
+  const s = stroke, n = lvl();
+  if (s.rect) {
+    for (let y = Math.min(s.start.y, s.end.y); y <= Math.max(s.start.y, s.end.y); y++)
+      for (let x = Math.min(s.start.x, s.end.x); x <= Math.max(s.start.x, s.end.x); x++) if (setCell(n, x, y, s.ch)) s.changed = true;
+    dirty = true;
+  }
+  stroke = null;
+  if (pendingReload) { // jeu.json a changé pendant le coup de pinceau : on prend le fichier, en gardant ce niveau-ci
+    const p = pendingReload; pendingReload = null;
+    if (s.changed && p.niveaux[sel]) p.niveaux[sel] = structuredClone(n);
+    reload(p, s.changed); return;
+  }
+  if (s.changed) { pushUndo(s.before); changed(); } else drawMap();
+}
+map.addEventListener("pointerup", endStroke);
+map.addEventListener("pointercancel", endStroke);
+map.addEventListener("pointerleave", () => { if (!stroke) { hover = null; drawMap(); } });
+new ResizeObserver(() => drawMap()).observe(wrap);
+
+/* ------------------------------------------------------------------ la palette */
+function renderPalette() {
+  const el = $("#palette"); el.innerHTML = "";
+  const imgFor = ch => ch === "H" ? imgs.heros : ch === "o" ? imgs.objets[0] : ch === "e" ? imgs.ennemis[0] : ch === "B" ? imgs.boss : null;
+  for (const t of TOOLS) {
+    const b = document.createElement("button"); b.dataset.ch = t.ch;
+    const im = imgFor(t.ch);
+    b.innerHTML = `<span class="ico">${t.ico}</span><span>${t.nom}</span>`;
+    b.title = `${t.nom} (touche ${t.key})`;
+    if (im) { const i = document.createElement("img"); i.src = im.src; i.alt = ""; const ico = b.querySelector(".ico"); ico.textContent = ""; ico.appendChild(i); }
+    b.onclick = () => chooseTool(t.ch);
+    el.appendChild(b);
+  }
+  chooseTool(tool);
+}
+function chooseTool(ch) {
+  tool = ch;
+  document.querySelectorAll("#palette button").forEach(b => b.classList.toggle("on", b.dataset.ch === ch));
+  const t = TOOLS.find(t => t.ch === ch), aide = typeof t.aide === "string" ? t.aide : t.aide[jeu.type] || "";
+  $("#toolhint").textContent = aide;
+}
+function setRect(on) { rectMode = on; document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", (b.dataset.mode === "rect") === on)); }
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => setRect(b.dataset.mode === "rect"));
+$("#undo").onclick = doUndo; $("#redo").onclick = doRedo;
+addEventListener("keydown", e => {
+  if (!jeu || document.body.classList.contains("testing") || !$("#modal").hidden) return;
+  const t = e.target && e.target.tagName; if (t === "INPUT" || t === "SELECT" || t === "TEXTAREA") return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); return; }
+  if (mod || e.altKey || !lvl()) return;
+  const tl = TOOLS.find(t => t.key.toLowerCase() === e.key.toLowerCase());
+  if (tl) { chooseTool(tl.ch); drawMap(); }
+  else if (e.key.toLowerCase() === "r") setRect(!rectMode);
+});
+
+/* ------------------------------------------------------------------ la taille */
+const BORD = "#~";
+const colonneBord = (rows, x) => rows.every(r => BORD.includes(r[x]));
+const ligneBord = r => [...r].every(c => BORD.includes(c));
+function hauteurSol(rows) { // combien de lignes de sol en bas (la plus fréquente)
+  const cols = rows[0].length, count = new Map();
+  for (let x = 0; x < cols; x++) { let k = 0; for (let y = rows.length - 1; y >= 0 && rows[y][x] === "#"; y--) k++; count.set(k, (count.get(k) || 0) + 1); }
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+function ajouterColonnes(k) {
+  const n = lvl(); rendreRect(n); const rows = n.carte, cols = rows[0].length, R = rows.length;
+  let at = cols, cell;
+  if (plat()) { const sol = hauteurSol(rows); cell = y => y >= R - sol ? "#" : "."; }
+  else {
+    if (colonneBord(rows, cols - 1)) at = cols - 1; // on garde le mur du bord à droite
+    const ref = Math.max(0, at - 1);
+    cell = y => (y === 0 || y === R - 1) && BORD.includes(rows[y][ref]) && ligneBord(rows[y]) ? rows[y][ref] : ".";
+  }
+  n.carte = rows.map((r, y) => r.slice(0, at) + cell(y).repeat(k) + r.slice(at));
+}
+function enleverColonne() {
+  const n = lvl(); rendreRect(n); const rows = n.carte, cols = rows[0].length; if (cols <= COLS) return false;
+  const at = !plat() && colonneBord(rows, cols - 1) ? cols - 2 : cols - 1;
+  n.carte = rows.map(r => r.slice(0, at) + r.slice(at + 1));
+  return true;
+}
+function ajouterLigne() {
+  const n = lvl(); rendreRect(n); const rows = n.carte, R = rows.length, cols = rows[0].length;
+  let at, ref;
+  if (plat()) { at = 0; ref = 0; } // en vue de côté : du ciel en plus, en haut
+  else { at = ligneBord(rows[R - 1]) ? R - 1 : R; ref = Math.max(0, at - 1); }
+  const r0 = rows[ref], line = [...".".repeat(cols)].map((c, x) => (x === 0 || x === cols - 1) && BORD.includes(r0[x]) && colonneBord(rows, x) ? r0[x] : ".").join("");
+  rows.splice(at, 0, line);
+}
+function enleverLigne() {
+  const n = lvl(); rendreRect(n); const rows = n.carte, R = rows.length; if (R <= ROWS) return false;
+  const at = plat() ? 0 : ligneBord(rows[R - 1]) ? R - 2 : R - 1;
+  rows.splice(at, 1); return true;
+}
+function resize(fn, scrollEnd) {
+  const before = photo(); if (fn() === false) return;
+  pushUndo(before); changed();
+  if (scrollEnd) requestAnimationFrame(() => wrap.scrollTo({ left: wrap.scrollWidth, behavior: "smooth" }));
+}
+$("#colPlus").onclick = () => resize(() => ajouterColonnes(1), true);
+$("#colMinus").onclick = () => resize(enleverColonne);
+$("#rowPlus").onclick = () => resize(ajouterLigne);
+$("#rowMinus").onclick = () => resize(enleverLigne);
+$("#screenPlus").onclick = () => { resize(() => ajouterColonnes(COLS), true); toast("📺 Un écran de plus à droite !"); };
+$("#zoomIn").onclick = () => { zoom = Math.min(2.5, zoom * 1.25); drawMap(); };
+$("#zoomOut").onclick = () => { zoom = Math.max(.4, zoom / 1.25); drawMap(); };
+function renderSize() {
+  const n = lvl(); if (!n) return;
+  const rows = lignes(n), cols = rows[0].length, R = rows.length;
+  $("#colN").textContent = cols + " cases"; $("#rowN").textContent = R + " cases";
+  $("#colMinus").disabled = cols <= COLS; $("#rowMinus").disabled = R <= ROWS;
+  const ex = Math.ceil(cols / COLS) * Math.ceil(R / ROWS);
+  $("#screens").textContent = ex > 1 ? `📺 grand comme ${ex} écrans` : "📺 un écran";
+}
+
+/* ------------------------------------------------------------------ les problèmes */
+function problemes(i) { // ce qui ne va pas dans le niveau i, en mots simples
+  const n = jeu.niveaux[i], out = [];
+  if (!Array.isArray(n.carte) || !n.carte.length) return [{ t: "Ce niveau n'a pas de carte.", fix: true }];
+  const msgs = D2J.valider({ ...jeu, niveaux: [n] }).filter(m => /^Niveau 1 : /.test(m)).map(m => m.replace(/^Niveau 1 : /, ""));
+  for (const m of msgs) {
+    if (/pas de « H »/.test(m)) out.push({ t: "Il manque le départ du héros 🧚 : pose-le sur la carte !" });
+    else if (/même longueur/.test(m)) out.push({ t: "La carte n'est pas bien rectangulaire.", fix: true });
+    else if (/caractères inconnus/.test(m)) out.push({ t: "Il y a des cases que le jeu ne connaît pas (en rouge) : " + m.split(":").pop().trim(), fix: true });
+    else out.push({ t: m });
+  }
+  const s = n.carte.join(""), rows = lignes(n), count = ch => s.split(ch).length - 1;
+  if (count("H") > 1) out.push({ t: `Il y a ${count("H")} départs du héros 🧚 : il n'en faut qu'un.` });
+  const toNext = jeu.regles.some(r => (r.alors || []).includes("niveau-suivant"));
+  if (plat() && !s.includes("P") && i < jeu.niveaux.length - 1 && !toNext) out.push({ t: "Pas de porte 🚪 : le héros ne pourra pas aller au niveau suivant." });
+  if (plat() && count("H") === 1) {
+    const y = rows.findIndex(r => r.includes("H")), x = rows[y].indexOf("H");
+    if (!rows.slice(y + 1).some(r => "#=".includes(r[x]))) out.push({ t: "Sous le départ du héros, il n'y a pas de sol : il va tomber ! 😱" });
+  }
+  if (count("B") && !imgs.boss && !(jeu.boss && jeu.boss.image)) out.push({ t: "Le boss 🐉 n'a pas encore de dessin : choisis-le dans « 🎮 Mon jeu »." });
+  if (count("e") && !jeu.ennemis.length) out.push({ t: "Tu n'as pas encore d'ennemi dessiné 👾 : choisis-en un dans « 🎮 Mon jeu »." });
+  if ((count("o") + count("*")) && !jeu.objets.length) out.push({ t: "Tu n'as pas encore d'objet dessiné ⭐ : choisis-en un dans « 🎮 Mon jeu »." });
+  return out;
+}
+function renderProblems() {
+  const el = $("#problems"); el.innerHTML = "";
+  if (!lvl()) return;
+  const mine = problemes(sel);
+  if (!jeu.heros.length) mine.unshift({ t: "Ton jeu n'a pas encore de héros : choisis-le dans « 🎮 Mon jeu » pour pouvoir tester." });
+  for (const p of mine) {
+    const d = document.createElement("div"); d.className = "pb"; d.innerHTML = `<span>⚠️</span><span></span>`;
+    d.children[1].textContent = p.t;
+    if (p.fix) { const b = document.createElement("button"); b.textContent = "🔧 Réparer"; b.onclick = reparer; d.appendChild(b); }
+    el.appendChild(d);
+  }
+  if (!mine.length) {
+    const last = sel === jeu.niveaux.length - 1, porte = lvl().carte.join("").includes("P");
+    el.insertAdjacentHTML("beforeend", `<div class="pb ok"><span>✅</span><span>Ce niveau est prêt : clique sur « ▶ Tester ce niveau » pour l'essayer !</span></div>`);
+    if (last && porte && jeu.niveaux.length > 1) el.insertAdjacentHTML("beforeend", `<div class="pb info"><span>🏆</span><span>C'est le dernier niveau : passer la porte fait gagner la partie.</span></div>`);
+  }
+  // les autres niveaux qui ont un souci
+  jeu.niveaux.forEach((n, i) => {
+    if (i === sel) return;
+    const p = problemes(i); if (!p.length) return;
+    const d = document.createElement("div"); d.className = "pb other"; d.textContent = `👀 Niveau ${i + 1} (${n.nom || "sans nom"}) : ${p[0].t}`;
+    d.onclick = () => select(i); el.appendChild(d);
+  });
+}
+function reparer() {
+  const n = lvl(), before = photo();
+  if (!Array.isArray(n.carte) || !n.carte.length) n.carte = MODELES[jeu.type][0].carte.slice();
+  rendreRect(n); n.carte = n.carte.map(r => [...r].map(c => CONNUES.includes(c) ? c : ".").join(""));
+  pushUndo(before); changed(); toast("🔧 Carte réparée");
+}
+
+/* ------------------------------------------------------------------ la liste des niveaux */
+function thumb(canvas, n, maxW, maxH) {
+  const rows = lignes(n), cols = rows[0].length, R = rows.length, dpr = devicePixelRatio || 1;
+  const s = Math.min(maxW / cols, maxH / R);
+  canvas.width = Math.round(cols * s * dpr); canvas.height = Math.round(R * s * dpr);
+  canvas.style.height = maxH + "px"; canvas.style.objectFit = "contain";
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); paintLevel(g, n, s);
+  canvas.style.width = "100%";
+}
+function renderCards() {
+  const el = $("#levels"); el.innerHTML = "";
+  jeu.niveaux.forEach((n, i) => {
+    const d = document.createElement("button"); d.className = "lvl" + (i === sel ? " on" : ""); d.dataset.i = i;
+    d.innerHTML = `<canvas></canvas><div class="name"><b>${i + 1}</b><span></span></div>`;
+    d.querySelector(".name span").textContent = n.nom || "Niveau " + (i + 1);
+    d.title = n.nom || "Niveau " + (i + 1);
+    if (problemes(i).length) d.insertAdjacentHTML("beforeend", `<span class="warn" title="Il y a quelque chose à vérifier">⚠️</span>`);
+    thumb(d.querySelector("canvas"), n, 154, 66);
+    d.onclick = () => select(i);
+    el.appendChild(d);
+  });
+  const add = document.createElement("button"); add.className = "lvl add"; add.id = "add"; add.innerHTML = "➕ Nouveau niveau"; add.onclick = openModeles;
+  el.appendChild(add);
+}
+function select(i) {
+  if (i === sel && lvl()) return;
+  sel = i; hover = null; dirty = true;
+  renderAll();
+  wrap.scrollTo({ left: 0, top: plat() ? wrap.scrollHeight : 0 });
+  if (testing) startTest();
+}
+
+/* ------------------------------------------------------------------ nouveau, copier, supprimer, ordre */
+function openModeles() {
+  const el = $("#tpls"); el.innerHTML = "";
+  for (const m of MODELES[jeu.type] || MODELES.attrape) {
+    const b = document.createElement("button"); b.className = "tpl";
+    b.innerHTML = `<canvas></canvas><b>${m.emoji} ${m.nom}</b><span>${m.aide}</span>`;
+    b.onclick = () => { closeModeles(); nouveau(m); };
+    el.appendChild(b);
+    requestAnimationFrame(() => thumb(b.querySelector("canvas"), { carte: m.carte }, b.clientWidth - 24, 110));
+  }
+  $("#modal").hidden = false;
+}
+function closeModeles() { $("#modal").hidden = true; }
+$("#cancelTpl").onclick = closeModeles;
+$("#modal").onclick = e => { if (e.target.id === "modal") closeModeles(); };
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("#modal").hidden) closeModeles(); });
+function nouveau(m) {
+  const before = photo();
+  jeu.niveaux.push({ nom: "Niveau " + (jeu.niveaux.length + 1), carte: m.carte.slice() });
+  sel = jeu.niveaux.length - 1;
+  pushUndo(before); changed(true);
+  toast(jeu.niveaux.length === 1 ? "🎉 Ton premier niveau ! Pose des murs, des objets, des ennemis…" : "✨ Nouveau niveau : " + m.nom);
+}
+$("#first").onclick = openModeles;
+$("#dup").onclick = () => {
+  const before = photo(), c = structuredClone(lvl());
+  c.nom = (c.nom || "Niveau " + (sel + 1)) + " (copie)";
+  jeu.niveaux.splice(sel + 1, 0, c); sel++;
+  pushUndo(before); changed(true); toast("📄 Niveau copié");
+};
+$("#del").onclick = () => {
+  const n = lvl(); if (!n) return;
+  if (!confirm(`Supprimer le niveau « ${n.nom || "Niveau " + (sel + 1)} » ?\n(Tu pourras faire ↩️ Annuler.)`)) return;
+  const before = photo();
+  jeu.niveaux.splice(sel, 1); sel = Math.max(0, Math.min(sel, jeu.niveaux.length - 1));
+  pushUndo(before); changed(true); toast("🗑 Niveau supprimé");
+};
+function move(d) {
+  const j = sel + d; if (j < 0 || j >= jeu.niveaux.length) return;
+  const before = photo(), L = jeu.niveaux; [L[sel], L[j]] = [L[j], L[sel]]; sel = j;
+  pushUndo(before); changed(true);
+}
+$("#left").onclick = () => move(-1);
+$("#right").onclick = () => move(1);
+let nomBefore = null;
+$("#nom").onfocus = () => { nomBefore = photo(); };
+$("#nom").oninput = e => { lvl().nom = e.target.value; D2Web.enregistrer(jeu); renderCards(); };
+$("#nom").onchange = () => { if (nomBefore) pushUndo(nomBefore); nomBefore = photo(); };
+
+/* ------------------------------------------------------------------ décor et musique du niveau */
+function renderDecors() {
+  const el = $("#decors"), n = lvl(); el.innerHTML = "";
+  const list = [], seen = new Set(), add = (src, name) => { if (src && !seen.has(src)) { seen.add(src); list.push({ src, name }); } };
+  add(n.decor, "le décor de ce niveau");
+  jeu.niveaux.forEach(l => add(l.decor, "décor d'un autre niveau"));
+  for (const it of library) if (it.kind === "decor") add(it.src, it.name);
+  const same = document.createElement("div"); same.className = "thumb same" + (!n.decor ? " sel" : ""); same.title = "Le même décor que le jeu";
+  same.innerHTML = jeu.decor ? `<img src="${jeu.decor}" alt="">` : `<span class="txt">☁️<br>comme le jeu</span>`;
+  if (jeu.decor) same.insertAdjacentHTML("beforeend", `<span class="badge">🎮</span>`);
+  same.onclick = () => setDecor(null);
+  el.appendChild(same);
+  for (const it of list) {
+    const d = document.createElement("div"); d.className = "thumb decor" + (n.decor === it.src ? " sel" : ""); d.title = it.name;
+    d.innerHTML = `<img src="${it.src}" alt="" loading="lazy">`;
+    d.onclick = () => setDecor(it.src);
+    el.appendChild(d);
+  }
+  $("#decorName").textContent = n.decor ? "à lui" : "comme le jeu";
+}
+async function setDecor(src) {
+  const n = lvl(), before = photo();
+  if ((n.decor || null) === src) return;
+  if (src) n.decor = src; else delete n.decor;
+  pushUndo(before);
+  if (src && !imgs.decors.has(src)) imgs.decors.set(src, await loadOne(src));
+  changed(); renderDecors();
+}
+function renderMusique() {
+  const n = lvl(), cur = n.musique, jeuM = typeof jeu.musique === "string" ? (D2J.MUSIQUES[jeu.musique] || {}).label || jeu.musique : jeu.musique ? "🎼 la sienne" : "pas de musique";
+  $("#musiqueJeu").textContent = `Le jeu : ${jeuM}`;
+  let html = `<option value="">🎮 comme le jeu</option>` + Object.entries(D2J.MUSIQUES).map(([k, v]) => `<option value="${k}"${cur === k ? " selected" : ""}>${v.label}</option>`).join("");
+  if (cur && typeof cur === "object") html += `<option value="perso" selected>🎼 la sienne (labo des sons)</option>`;
+  else if (typeof cur === "string" && !D2J.MUSIQUES[cur]) html += `<option value="${cur}" selected>❓ ${cur}</option>`;
+  $("#musique").innerHTML = html;
+  if (!cur) $("#musique").value = "";
+}
+$("#musique").onchange = e => {
+  const v = e.target.value, n = lvl(); if (v === "perso") return;
+  pushUndo(); if (v) n.musique = v; else delete n.musique;
+  D2Web.enregistrer(jeu);
+  if (ecoute.music) { ecoute.stopMusic(); ecoute.startMusic(n.musique || jeu.musique); }
+};
+const ecoute = new D2J.Sounds();
+$("#ecouter").onclick = () => {
+  if (ecoute.music) { ecoute.stopMusic(); $("#ecouter").textContent = "▶"; return; }
+  const m = lvl().musique || jeu.musique;
+  if (!m) return toast("🔇 Le jeu n'a pas de musique : choisis-en une ici ou dans « 🎮 Mon jeu ».");
+  ecoute.startMusic(m); $("#ecouter").textContent = "⏹";
+};
+
+/* ------------------------------------------------------------------ tester le niveau */
+let game = null, testing = false;
+const gameCanvas = $("#game");
+async function startTest() {
+  if (!lvl()) return;
+  if (!jeu.heros.length) return toast("🧚 Il faut d'abord un héros : choisis-le dans « 🎮 Mon jeu ».", 4000);
+  if (!lignes(lvl()).join("").includes("H")) return toast("🧚 Pose d'abord le départ du héros sur la carte !", 4000);
+  ecoute.stopMusic(); $("#ecouter").textContent = "▶";
+  if (!game) {
+    game = new D2J.Game(gameCanvas);
+    const reset = game.reset.bind(game);
+    game.reset = () => { reset(); if (testing && game.ready) { game.startLevel(Math.min(sel, game.setup.niveaux.length - 1)); } }; // « rejouer » recommence CE niveau
+  }
+  testing = true; document.body.classList.add("testing");
+  $("#tester").hidden = true;
+  await game.configure(structuredClone(jeu));
+  if (!game.ready) { stopTest(); return toast("😕 Impossible de lancer le jeu (le dessin du héros est introuvable ?)", 4000); }
+  game.startLevel(sel); game.start();
+  renderKeys();
+  gameCanvas.focus();
+}
+function stopTest() {
+  testing = false; document.body.classList.remove("testing"); $("#tester").hidden = false;
+  if (game) { game.sounds.stopMusic(); game.ready = false; game.keys = {}; }
+  dirty = true; drawMap();
+}
+function renderKeys() {
+  const C = jeu.combat.arme, atk = C === "aucune" ? "" : C === "les-deux" ? `<span><kbd>X</kbd> épée <kbd>C</kbd> tir</span>` : `<span><kbd>X</kbd> ${C === "tir" ? "tirer" : "attaquer"}</span>`;
+  $("#keys").innerHTML = (plat() ? `<span><kbd>←</kbd><kbd>→</kbd> courir</span><span><kbd>Espace</kbd> sauter</span>` : `<span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> bouger</span>`) + atk + `<span><kbd>P</kbd> pause</span>`;
+}
+$("#tester").onclick = startTest;
+$("#retour").onclick = stopTest;
+$("#rejouer").onclick = () => { if (game && game.ready) { game.reset(); game.start(); gameCanvas.focus(); } };
+gameCanvas.addEventListener("mousedown", () => gameCanvas.focus());
+
+/* ------------------------------------------------------------------ tout afficher */
+function renderAll() {
+  const has = jeu.niveaux.length > 0;
+  $("#empty").hidden = has; $("#editor").hidden = !has; $("#tester").hidden = !has || testing;
+  $("#typeBadge").textContent = plat() ? "🏃 Jeu de plateforme (vue de côté)" : "🗺️ Jeu vu de dessus";
+  $("#emptyTxt").textContent = plat()
+    ? "Pour l'instant, ton héros saute sur des plateformes toutes prêtes. Avec les niveaux, c'est toi qui dessines le monde, case par case !"
+    : "Pour l'instant, ton héros se promène dans un grand pré. Avec les niveaux, c'est toi qui dessines le monde, case par case !";
+  if (!has) { if (testing) stopTest(); return; }
+  sel = Math.max(0, Math.min(sel, jeu.niveaux.length - 1));
+  const n = lvl();
+  if (document.activeElement !== $("#nom")) $("#nom").value = n.nom || "";
+  $("#nom").placeholder = "Niveau " + (sel + 1);
+  $("#left").disabled = sel === 0; $("#right").disabled = sel === jeu.niveaux.length - 1;
+  dirty = true;
+  renderPalette(); renderCards(); renderSize(); renderDecors(); renderMusique(); renderProblems(); renderUndo(); drawMap();
+}
+
+/* ------------------------------------------------------------------ jeu.json a changé ailleurs (Claude, une autre page) */
+async function reload(s, save = false) {
+  jeu = s; undoStack = []; redoStack = [];
+  if (save) D2Web.enregistrer(jeu);
+  await loadImages();
+  renderAll();
+  toast("🔄 Les niveaux ont été mis à jour");
+}
+
+/* ------------------------------------------------------------------ démarrage */
+(async () => {
+  if (!D2Web.API) { document.body.innerHTML = `<div class="nope"><h2>Lance d'abord l'éditeur</h2><p>Dans le terminal, dans le dossier du projet :</p><pre>uv run d2j-editeur</pre><p>La page s'ouvre toute seule.</p></div>`; return; }
+  try { jeu = await D2Web.ouvrir(new URLSearchParams(location.search).get("jeu")); }
+  catch (e) { document.body.innerHTML = `<div class="nope"><h2>😕 Ce jeu ne s'ouvre pas</h2><p>${e.message}</p></div>`; return; }
+  D2Web.nav($("#tabs")); D2Web.choixDuJeu($("#jeu"));
+  const n0 = +new URLSearchParams(location.search).get("niveau"); if (n0 > 0) sel = n0 - 1;
+  await loadImages();
+  renderAll();
+  if (plat()) wrap.scrollTo({ top: wrap.scrollHeight });
+  setRect(false);
+  library = [...await D2Web.imagesDuJeu(), ...await D2Web.bibliotheque()];
+  if (lvl()) renderDecors();
+  D2Web.quandChange(s => { if (stroke) pendingReload = s; else reload(s); });
+})();
+</script>
+</body>
+</html>

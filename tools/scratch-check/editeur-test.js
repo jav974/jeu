@@ -5,12 +5,15 @@ const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
 
-const URL = "http://127.0.0.1:8765/web/editeur.html";
+const BASE = "http://127.0.0.1:8765";
+const NOM = "test-e2e";
 const SHOTS = path.resolve(process.argv[2] || "test-captures");
 const ROOT = path.resolve(__dirname, "../..");
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failures = 0;
+const JEU = () => JSON.parse(fs.readFileSync(path.join(ROOT, "mes-jeux", NOM, "jeu.json"), "utf8"));
+const api = (url, body) => fetch(BASE + url, { method: "POST", body: JSON.stringify(body) }).then(r => r.json());
 const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!ok) failures++; };
 
 (async () => {
@@ -19,10 +22,14 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
   const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => m.type() === "error" && errors.push(m.text()));
-  await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload(); await sleep(1500);
+  for (const n of [NOM, NOM + "-niveaux"]) fs.rmSync(path.join(ROOT, "mes-jeux", n), { recursive: true, force: true });
+  await api("/api/jeux", { titre: "Test", nom: NOM });
+  await page.goto(`${BASE}/web/editeur.html?jeu=${NOM}`); await sleep(1500);
 
   const lib = await page.evaluate(() => library.length);
   check(lib > 0, `bibliothèque chargée (${lib} dessins)`);
+  const tabs = await page.$$eval("#tabs a", as => as.map(a => a.getAttribute("href")));
+  check(tabs.length >= 5 && tabs.every(h => h.includes("jeu=" + NOM)), `onglets vers les autres pages (${tabs.length})`);
 
   // distribution connue
   await page.evaluate(() => {
@@ -81,8 +88,37 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
   await page.click('#style button[data-mode="pixel"]'); await sleep(300);
   await page.select("#palette", "console"); await sleep(400);
   const pix = await page.evaluate(() => ({ mode: setup.style.mode, low: !!game.low && game.low.width, opts: !document.getElementById("pixelOpts").hidden,
-    saved: JSON.parse(localStorage.getItem(STORE)).style.palette }));
-  check(pix.mode === "pixel" && pix.low === Math.ceil(960 / 6) && pix.opts && pix.saved === "console", `pixel art : rendu sur une grille de ${pix.low} gros pixels de large, palette sauvegardée`);
+    saved: null }));
+  await sleep(900); pix.saved = JEU().style.palette;
+  check(pix.mode === "pixel" && pix.low === Math.ceil(960 / 6) && pix.opts && pix.saved === "console", `pixel art : rendu sur une grille de ${pix.low} gros pixels de large, palette enregistrée dans jeu.json`);
+
+  // un réglage « en direct » change la partie en cours sans la relancer
+  const liveOk = await page.evaluate(async () => {
+    const st = game.state, sl = [...document.querySelectorAll("#sliders input[type=range]")].find(i => /vitesse/i.test(i.closest("label, .row, div").textContent));
+    if (!sl) return "pas de curseur vitesse";
+    sl.value = 9; sl.dispatchEvent(new Event("input")); await new Promise(r => setTimeout(r, 50));
+    return game.setup.reglages.vitesse === 9 && game.state === st ? true : JSON.stringify(game.setup.reglages);
+  });
+  check(liveOk === true, "un curseur de réglage agit tout de suite sur la partie" + (liveOk === true ? "" : " : " + liveOk));
+
+  // le fichier jeu.json modifié à la main → la page suit
+  await sleep(1000); // laisse partir l'enregistrement du curseur
+  const disk = JEU(); disk.titre = "Changé à la main"; disk.style.mode = "dessin";
+  fs.writeFileSync(path.join(ROOT, "mes-jeux", NOM, "jeu.json"), JSON.stringify(disk, null, 2)); await sleep(2200);
+  const live = await page.evaluate(() => ({ titre: document.getElementById("titre").value, mode: setup.style.mode }));
+  check(live.titre === "Changé à la main" && live.mode === "dessin", `jeu.json modifié sur le disque → l'éditeur se met à jour (« ${live.titre} »)`);
+
+  // combat : l'épée bat un ennemi, la boule de feu aussi
+  const fight = await page.evaluate(async () => {
+    setup.type = "attrape"; setup.combat.arme = "les-deux"; setup.reglages.pvEnnemis = 1; await game.configure(setup); game.start();
+    const e = game.ennemis[0], h = game.hero; h.inv = 9; e.comportement = "garde"; e.x = h.x + 70; e.y = h.y; h.facing = 1;
+    h.dirX = 1; h.dirY = 0; game.swing(); await new Promise(r => setTimeout(r, 300)); const epee = e.pv <= 0;
+    const f = game.ennemis[0]; f.comportement = "garde"; f.x = h.x + 300; f.y = h.y; f.vx = f.vy = 0;
+    game.shoot(); await new Promise(r => setTimeout(r, 900)); const tir = f.pv <= 0;
+    return { epee, tir, score: game.score };
+  });
+  check(fight.epee && fight.tir, `combat : un coup d'épée (${fight.epee ? "✓" : "✗"}) et une boule de feu (${fight.tir ? "✓" : "✗"}) battent un ennemi`);
+  await page.screenshot({ path: `${SHOTS}/4c-combat.png` });
   await page.screenshot({ path: `${SHOTS}/4b-pixel-art.png` });
 
   // pas de traînée : avec un dessin détouré (transparent) en décor, l'image après un déplacement
@@ -104,6 +140,19 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
   });
   check(traces.every(n => n === 0), `pas de traînée derrière le héros avec un décor transparent (pixels en trop : ${traces.join(", ")})`);
 
+  // niveaux : le jeu d'exemple (carte, porte, boss)
+  await api("/api/jeux", { depuis: "exemples/demo", nom: NOM + "-niveaux" });
+  const lv = await page.evaluate(async nom => {
+    const j = D2J.normaliser(await (await fetch(`/mes-jeux/${nom}/jeu.json`)).json()); await game.configure(j); game.start();
+    const d = game.world.doors[0]; game.hero.x = d.x + d.w / 2; game.hero.y = d.y + d.h; await new Promise(r => setTimeout(r, 500));
+    const niveau = game.levelIndex, boss = !!game.bossActor; const B = game.bossActor;
+    for (let i = 0; i < 40 && B && B.pv > 0; i++) game.damage(B, 1, game.hero);
+    await new Promise(r => setTimeout(r, 2500));
+    const out = { kind: game.world.kind, niveau, boss, fin: game.state };
+    await game.configure(setup); return out;
+  }, NOM + "-niveaux");
+  check(lv.kind === "plat-niveau" && lv.niveau === 1 && lv.boss && lv.fin === "gagne", `niveaux : la porte mène au niveau 2, le boss arrive, le battre fait gagner (${JSON.stringify(lv)})`);
+
   // nouvelle règle via l'interface
   const nRules = await page.evaluate(() => setup.regles.length);
   await page.click("#addRule");
@@ -123,7 +172,7 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
   // export : un HTML autonome qui marche
   const client = await page.createCDPSession();
   await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: SHOTS });
-  await page.evaluate(() => { document.getElementById("titre").value = "La fée et le zèbre"; setup.titre = "La fée et le zèbre"; });
+  await page.evaluate(() => { document.getElementById("titre").value = "La fée et le zèbre"; setup.titre = "La fée et le zèbre"; setup.combat.arme = "tir"; });
   await page.click("#export"); await sleep(2500);
   const file = path.join(SHOTS, "la-fee-et-le-zebre.html");
   check(fs.existsSync(file), `jeu téléchargé (${fs.existsSync(file) ? (fs.statSync(file).size / 1e6).toFixed(1) + " Mo" : "absent"})`);
@@ -133,13 +182,15 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
     await p2.goto("file://" + file); await sleep(1200);
     await p2.click("canvas"); await p2.keyboard.down("ArrowRight"); await sleep(500); await p2.keyboard.up("ArrowRight");
     await p2.screenshot({ path: `${SHOTS}/6-jeu-exporte.png` });
-    const ok = await p2.evaluate(() => !!window.D2J);
-    check(ok && !err2.length, "le jeu exporté se lance tout seul" + (err2.length ? " : " + err2.join(" | ") : ""));
+    await p2.keyboard.press("Enter"); await p2.keyboard.press("KeyX"); await sleep(300);
+    const ok = await p2.evaluate(() => !!window.D2J && window.game && game.state === "jeu" && game.imgs.heros.length > 0);
+    check(ok && !err2.length, "le jeu exporté se lance tout seul (écran titre, puis on joue)" + (err2.length ? " : " + err2.join(" | ") : ""));
   }
   // nettoyage : la photo de test ne doit pas rester dans la bibliothèque
   for (const d of ["photos", "out"]) for (const f of fs.readdirSync(path.join(ROOT, d)))
     if (f.startsWith("photo-de-test-ete")) fs.rmSync(path.join(ROOT, d, f), { recursive: true, force: true });
   fs.rmSync(tmp, { force: true });
+  for (const n of [NOM, NOM + "-niveaux"]) fs.rmSync(path.join(ROOT, "mes-jeux", n), { recursive: true, force: true });
   require("child_process").execSync(`uv run python -c "from pathlib import Path; from dessin2jeu.detourage import write_manifest; write_manifest(Path('out'))"`, { cwd: ROOT });
   check(!errors.length, "aucune erreur JavaScript" + (errors.length ? " : " + errors.join(" | ") : ""));
   await browser.close();

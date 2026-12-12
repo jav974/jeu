@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "titre": "La fée et les zèbres",
+  "type": "plateforme",
+  "heros": ["/exemples/demo/images/fee.png"],
+  "objets": ["/exemples/demo/images/banane.png"],
+  "ennemis": [
+    { "image": "/exemples/demo/images/oiseau.png", "comportement": "vole", "pv": 2, "taille": 15 },
+    { "image": "/exemples/demo/images/bonhomme.png", "comportement": "poursuit", "pv": 1 }
+  ],
+  "boss": { "image": "/exemples/demo/images/zebres.png", "nom": "Les zèbres jumeaux", "pv": 14, "taille": 38, "comportement": "saute", "tir": true },
+  "decor": null,
+  "regles": [
+    { "si": "touche-objet", "alors": ["point+1", "son", "disparait", "etincelles"] },
+    { "si": "touche-ennemi", "alors": ["vie-1", "son", "tremble"] },
+    { "si": "ennemi-vaincu", "alors": ["point+2", "fumee"] },
+    { "si": "boss-vaincu", "alors": ["texte:Les zèbres sont battus !", "gagne"] }
+  ],
+  "reglages": { "vitesse": 6, "vitesseEnnemis": 4, "vies": 5, "tailleHeros": 22, "tailleObjets": 9, "tailleEnnemis": 16, "saut": 6, "gravite": 5 },
+  "combat": { "arme": "tir", "degats": 1, "cadence": 6, "portee": 6, "projectile": "/exemples/demo/images/boule-de-feu.png" },
+  "niveaux": [
+    {
+      "nom": "La prairie",
+      "carte": [
+        "................................",
+        "................................",
+        "..........o.o...........o.......",
+        ".........=====.........===....P.",
+        "...o..........e.....o.......####",
+        "..===.....................e.####",
+        "H.................^^...====.####",
+        "##########..####################",
+        "##########..####################"
+      ]
+    },
+    {
+      "nom": "Le repaire des zèbres",
+      "musique": "boss",
+      "carte": [
+        "........................",
+        "........................",
+        "....o..............o....",
+        "...===....v.......===...",
+        "..........====..........",
+        ".e....................B.",
+        "H.......................",
+        "########################",
+        "########################"
+      ]
+    }
+  ],
+  "ecrans": {
+    "titre": { "texte": "La fée et les zèbres", "sousTitre": "Ramasse les bananes, trouve la porte !" },
+    "perdu": { "texte": "Oh non…", "sousTitre": "Les zèbres ont gagné cette fois" },
+    "gagne": { "texte": "🏆 Bravo !" }
+  },
+  "effets": { "ambiance": "feuilles" },
+  "musique": "aventure",
+  "hud": { "score": "🍌" }
+}

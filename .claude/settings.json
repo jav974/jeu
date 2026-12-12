@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node tools/scratch-check/verifier.js:*)",
+      "Bash(uv run d2j-editeur:*)",
+      "Bash(uv run d2j-detourer:*)",
+      "Bash(curl -s http://127.0.0.1:8765/:*)",
+      "Bash(curl -s -X POST http://127.0.0.1:8765/api/jeux:*)",
+      "Read(mes-jeux/**)",
+      "Read(out/**)",
+      "Read(docs/**)",
+      "Edit(mes-jeux/**)",
+      "Write(mes-jeux/**)"
+    ]
+  }
+}

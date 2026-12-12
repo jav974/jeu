@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dessin2jeu · le labo des sons</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🔊%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="commun.css">
+<style>
+  header .titre { font-weight: 700; color: var(--muted); }
+  main { padding: 0 20px 20px; }
+  .haut { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 16px; align-items: start; }
+  .intro { margin: -4px 0 10px; }
+  /* petites réglettes avec un mot de chaque côté */
+  .glisse { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .glisse input[type=range] { flex: 1; min-width: 60px; accent-color: var(--accent); }
+  .glisse .bout { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .glisse.off { opacity: .35; pointer-events: none; }
+  button.rond { width: 40px; height: 40px; border-radius: 50%; padding: 0; font-size: 16px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.rond:hover { filter: brightness(1.08); }
+  button.rec { background: var(--red) !important; border-color: var(--red) !important; color: #fff; }
+  .tag { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 1px 7px; margin-left: 4px; white-space: nowrap; }
+  .tag.perso { background: var(--accent-soft); color: var(--accent); }
+
+  /* 1. les bruitages du jeu */
+  .sons { display: grid; gap: 8px; }
+  .son { display: grid; grid-template-columns: 190px 40px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center;
+         background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; transition: background .4s; }
+  .son.flash { background: var(--accent-soft); }
+  .son .quand { font-weight: 700; font-size: 14px; }
+  .son select { min-width: 0; width: 100%; }
+  .son .outils { display: flex; gap: 4px; }
+  .son .outils button { padding: 6px 9px; }
+  .son .reglages { grid-column: 2 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .son.voix .reglages, .son.aucun .reglages { display: none; }
+  .son .info { grid-column: 2 / -1; font-size: 12px; color: var(--muted); display: none; }
+  .son.voix .info { display: block; }
+
+  /* 2. la fabrique */
+  aside { position: sticky; top: 10px; }
+  .depart { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .depart button { font-size: 13px; padding: 4px 9px; }
+  canvas#dessin { width: 100%; height: 110px; display: block; border-radius: 12px; background: #fff; border: 1px solid var(--line); margin-bottom: 8px; }
+  .fab .row > label { flex-basis: 128px; white-space: nowrap; }
+  .fab .seg { flex: 1; } .fab .seg button { flex: 1; padding: 5px 4px; font-size: 13px; white-space: nowrap; }
+  .fab .row.off { opacity: .35; pointer-events: none; }
+  .gros { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .gros button { flex: 1; }
+  .utiliser { display: flex; gap: 6px; align-items: center; background: var(--accent-soft); border-radius: 12px; padding: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .utiliser select { flex: 1; min-width: 0; }
+
+  /* 3. la musique */
+  .cible { display: flex; gap: 8px; align-items: center; }
+  .morceaux { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+  .morceaux button.choix { border-radius: 999px; }
+  .morceaux button.choix.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+  .morceaux .spacer { min-width: 10px; }
+  .compo { border-top: 1px dashed var(--line); padding-top: 10px; }
+  .compo-barre { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 8px; }
+  .compo-barre .vitesse { width: 270px; }
+  .compo-barre .seg button { white-space: nowrap; }
+  .compo-barre .petit { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .compo-barre .seg button { padding: 4px 9px; font-size: 13px; }
+  .copie { font-size: 13px; color: var(--accent); font-weight: 600; min-height: 18px; margin: 2px 0 6px; }
+  .grille-scroll { overflow-x: auto; padding-bottom: 6px; }
+  .grille { position: relative; display: grid; --c: 24px; grid-template-columns: 92px repeat(var(--n), var(--c)); width: max-content; user-select: none; touch-action: none; }
+  .grille .lab { font-size: 12px; font-weight: 600; color: var(--muted); padding-right: 6px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+  .grille .lab i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .grille .lab.extra { font-style: italic; }
+  .grille .titre-piste { grid-column: 1 / -1; font-size: 13px; font-weight: 800; color: var(--ink); padding: 10px 0 4px; display: flex; gap: 10px; align-items: baseline; }
+  .grille .titre-piste:first-child { padding-top: 0; }
+  .grille .titre-piste small { font-weight: 400; color: var(--muted); }
+  .grille .num { font-size: 10px; color: var(--muted); text-align: left; padding-left: 2px; height: 14px; }
+  .case { height: 18px; background: #fff; border-right: 1px solid #efe8da; border-bottom: 1px solid #efe8da; cursor: pointer; position: relative; }
+  .case.temps { border-right-color: #d9cfbc; }
+  .case.mesure { border-right: 2px solid #c9bda6; }
+  .case.paire { background: #fbf8f1; }
+  .case.do { border-top: 1px solid #c9bda6; }
+  .case:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+  .case.on { border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .piste-b .case { height: 16px; }
+  .piste-d .case { height: 24px; }
+  .piste-d .case.on::after { content: attr(data-e); position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; }
+  #tete { position: absolute; top: 0; bottom: 0; width: var(--c); background: rgba(232, 89, 12, .22); border-radius: 4px; pointer-events: none; display: none; box-shadow: 0 0 0 2px rgba(232, 89, 12, .45); }
+  @media (max-width: 1100px) { .haut { grid-template-columns: 1fr; } aside { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">🎨 dessin2jeu</span>
+  <select id="jeu" aria-label="Quel jeu ?"></select>
+  <span class="titre" id="titre"></span>
+  <span class="spacer"></span>
+  <button id="silence" title="Arrêter tous les sons">🔇 Silence</button>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main>
+ <div class="haut">
+  <section class="card">
+    <h2>🎯 Les bruitages de mon jeu</h2>
+    <p class="hint intro">Pour chaque moment du jeu, choisis un bruitage, change-le avec les réglettes, ou enregistre ta voix&nbsp;🎙️ (2&nbsp;secondes).</p>
+    <div class="sons" id="sons"></div>
+  </section>
+
+  <aside>
+    <section class="card fab">
+      <h2>🧪 Fabrique ton bruitage</h2>
+      <div class="depart" id="depart"></div>
+      <canvas id="dessin" title="Le dessin du son : en haut c'est aigu, en bas c'est grave"></canvas>
+      <div class="row"><label>🎹 Type de son</label><div class="seg" id="fOnde"></div></div>
+      <div class="row"><label>🎵 Note de départ</label><div class="glisse" style="flex:1"><span class="bout">🐭 aigu</span><input type="range" id="fNote" min="0" max="67"><span class="bout">🐻 grave</span></div></div>
+      <div class="row"><label>🛝 Glissade</label><div class="glisse" style="flex:1"><span class="bout">⬇️ descend</span><input type="range" id="fGlisse" min="-12" max="12"><span class="bout">⬆️ monte</span></div></div>
+      <div class="row"><label>⏱️ Durée</label><div class="glisse" style="flex:1"><span class="bout">⚡ court</span><input type="range" id="fDuree" min="0" max="30"><span class="bout">🐢 long</span></div></div>
+      <div class="row"><label>🎶 Combien de notes</label><input type="range" id="fNb" min="1" max="6" style="flex:1;accent-color:var(--accent)"><output id="fNbOut"></output></div>
+      <div class="row" id="fFormeRow"><label>🪜 Les notes…</label><div class="seg" id="fForme">
+        <button data-v="monte" title="Les notes montent">⬆️ montent</button><button data-v="descend" title="Les notes descendent">⬇️ descendent</button><button data-v="vague" title="Les notes montent puis redescendent">↕️ les deux</button></div></div>
+      <div class="row"><label>💨 Souffle</label><div class="glisse" style="flex:1"><span class="bout">🙅 pas du tout</span><input type="range" id="fBruit" min="0" max="10"><span class="bout">🌪️ beaucoup</span></div></div>
+      <div class="row" id="fFiltreRow"><label>🌬️ Le souffle…</label><div class="seg" id="fFiltre">
+        <button data-v="eteint">💥 s'éteint</button><button data-v="monte">🌊 monte</button><button data-v="reste">🌫️ pareil</button></div></div>
+      <div class="row"><label>🔊 Volume</label><div class="glisse" style="flex:1"><span class="bout">🔈 doux</span><input type="range" id="fVol" min="2" max="14"><span class="bout">🔊 fort</span></div></div>
+      <div class="gros">
+        <button class="primary big" id="fJouer">▶ Écouter</button>
+        <button class="big" id="fSurprise">🎲 Surprise !</button>
+      </div>
+      <div class="utiliser">
+        <span>✅ Utiliser pour&nbsp;:</span><select id="fPour"></select><button class="primary" id="fMettre">C'est mon son !</button>
+      </div>
+    </section>
+  </aside>
+ </div>
+
+  <section class="card">
+    <h2>🎵 La musique <span class="right cible" id="cibleBox"><span class="hint">Pour&nbsp;:</span><select id="cible"></select></span></h2>
+    <div class="morceaux" id="morceaux"></div>
+    <div class="compo">
+      <div class="compo-barre">
+        <div class="glisse vitesse"><span class="petit">Vitesse</span><span class="bout">🐢 lent</span><input type="range" id="tempo" min="60" max="200" step="2"><span class="bout">⚡ rapide</span></div>
+        <div class="glisse"><span class="petit">Instrument</span><div class="seg" id="instrument"></div></div>
+        <div class="glisse"><span class="petit">Notes</span><div class="seg" id="gamme"></div></div>
+        <select id="partir"></select>
+        <button id="blanche">🧹 Page blanche</button>
+      </div>
+      <div class="copie" id="copie"></div>
+      <div class="grille-scroll"><div class="grille" id="grille"></div></div>
+      <div class="hint">Clique sur les cases (ou glisse la souris) pour poser des notes. Une seule note par colonne&nbsp;: la musique avance de gauche à droite, puis recommence au début.</div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>window.D2J = window.D2J || {};</script>
+<script src="moteur/base.js"></script>
+<script src="moteur/sons.js"></script>
+<script src="moteur/acteurs.js"></script>
+<script src="moteur/jeu.js"></script>
+<script src="moteur/monde.js"></script>
+<script src="moteur/effets.js"></script>
+<script src="moteur/combat.js"></script>
+<script src="moteur/ecrans.js"></script>
+<script src="commun.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const toast = D2Web.toast;
+const S = new D2J.Sounds({});
+let setup = D2J.normaliser({});
+const save = () => D2Web.enregistrer(setup);
+const r2 = (x, k = 2) => Math.round(x * 10 ** k) / 10 ** k;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// le navigateur n'autorise le son qu'après un premier clic
+for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => S.ctx(), { capture: true });
+
+// les mêmes mots pour les formes d'onde partout dans la page
+const ONDES = [["square", "carre", "👾 rétro"], ["triangle", "triangle", "🎈 doux"], ["sawtooth", "dent", "🪚 grinçant"], ["sine", "sinus", "🔔 flûte"]];
+
+/* ================================================================== 1. les bruitages du jeu */
+const MOMENTS = Object.keys(D2J.MOMENTS);
+const defaut = m => D2J.MOMENTS[m][1];
+// aigu ↔ grave : -6..6 → hauteur 2..0.5 ; court ↔ long : -6..6 → durée 0.5..2
+const posH = h => clamp(Math.round(-6 * Math.log2(h || 1)), -6, 6), valH = x => r2(2 ** (-x / 6));
+const posD = d => clamp(Math.round(6 * Math.log2(d || 1)), -6, 6), valD = x => r2(2 ** (x / 6));
+
+function lire(m) { // ce que contient jeu.sons[m], sous une forme facile à afficher
+  let v = setup.sons[m];
+  if (v == null || v === false) return { kind: "preset", preset: defaut(m), hauteur: 1, duree: 1, base: true };
+  if (v === "aucun") return { kind: "aucun" };
+  if (typeof v === "string") {
+    if (v.startsWith("preset:")) v = v.slice(7);
+    return D2J.SONS[v] ? { kind: "preset", preset: v, hauteur: 1, duree: 1 } : { kind: "voix", url: v };
+  }
+  if (Array.isArray(v.n)) return { kind: "maison", raw: v, hauteur: v.hauteur || 1, duree: v.duree || 1 };
+  const p = v.preset || v.son;
+  return { kind: "preset", preset: D2J.SONS[p] ? p : defaut(m), hauteur: v.hauteur || 1, duree: v.duree || 1, volume: v.volume };
+}
+function ecrire(m, st) { // et l'inverse : on garde jeu.json le plus simple possible
+  let v;
+  if (st.kind === "aucun") v = "aucun";
+  else if (st.kind === "voix") v = st.url;
+  else if (st.kind === "maison") {
+    v = { ...st.raw }; delete v.hauteur; delete v.duree;
+    if (st.hauteur !== 1) v.hauteur = st.hauteur; if (st.duree !== 1) v.duree = st.duree;
+  } else {
+    const simple = st.hauteur === 1 && st.duree === 1 && st.volume == null;
+    if (simple) v = st.preset === defaut(m) ? undefined : st.preset;
+    else { v = { preset: st.preset }; if (st.hauteur !== 1) v.hauteur = st.hauteur; if (st.duree !== 1) v.duree = st.duree; if (st.volume != null) v.volume = st.volume; }
+  }
+  if (v === undefined) delete setup.sons[m]; else setup.sons[m] = v;
+  S.sons = setup.sons; save();
+}
+function jouerMoment(m) { S.sons = setup.sons; S.ctx(); S.play(m); }
+
+function ligne(m) {
+  const d = document.createElement("div"); d.className = "son"; d.dataset.m = m;
+  d.innerHTML = `<div class="quand"></div>
+    <button class="rond" data-a="jouer" title="Écouter">▶</button>
+    <select aria-label="Le bruitage"></select>
+    <div class="outils">
+      <button data-a="rec" title="Enregistrer ta voix (2 secondes)">🎙️</button>
+      <button data-a="hasard" title="Un bruitage au hasard">🎲</button>
+      <button data-a="fab" title="Le changer dans la fabrique">🧪</button>
+      <button data-a="base" title="Remettre le son de base">↺</button>
+    </div>
+    <div class="reglages">
+      <div class="glisse"><span class="bout">🐭 aigu</span><input type="range" data-r="h" min="-6" max="6" aria-label="aigu ou grave"><span class="bout">🐻 grave</span></div>
+      <div class="glisse"><span class="bout">⚡ court</span><input type="range" data-r="d" min="-6" max="6" aria-label="court ou long"><span class="bout">🐢 long</span></div>
+    </div>
+    <div class="info">🎙️ C'est ta voix ! Pour la changer, enregistre-toi à nouveau, ou choisis un bruitage dans la liste.</div>`;
+  const sel = d.querySelector("select");
+  sel.onchange = () => {
+    const st = lire(m), v = sel.value;
+    if (v === "aucun") ecrire(m, { kind: "aucun" });
+    else if (v === "_voix" || v === "_maison") return;
+    else ecrire(m, { kind: "preset", preset: v, hauteur: st.hauteur || 1, duree: st.duree || 1, volume: st.volume });
+    majLigne(m); jouerMoment(m);
+  };
+  d.querySelectorAll("input[type=range]").forEach(inp => {
+    inp.oninput = () => {
+      const st = lire(m); if (st.kind !== "preset" && st.kind !== "maison") return;
+      if (inp.dataset.r === "h") st.hauteur = valH(+inp.value); else st.duree = valD(+inp.value);
+      ecrire(m, st); majLigne(m, false);
+    };
+    inp.onchange = () => jouerMoment(m);
+  });
+  d.querySelector("[data-a=jouer]").onclick = () => jouerMoment(m);
+  d.querySelector("[data-a=hasard]").onclick = () => {
+    const cur = lire(m), noms = Object.keys(D2J.SONS).filter(k => k !== cur.preset && k !== "clic");
+    const preset = noms[Math.floor(Math.random() * noms.length)];
+    ecrire(m, { kind: "preset", preset, hauteur: valH(Math.round(Math.random() * 8 - 4)), duree: valD(Math.round(Math.random() * 6 - 2)) });
+    majLigne(m); jouerMoment(m);
+  };
+  d.querySelector("[data-a=base]").onclick = () => { delete setup.sons[m]; S.sons = setup.sons; save(); majLigne(m); jouerMoment(m); };
+  d.querySelector("[data-a=fab]").onclick = () => {
+    const st = lire(m);
+    if (st.kind === "voix" || st.kind === "aucun") return toast("Choisis d'abord un bruitage dans la liste, puis clique sur 🧪.");
+    const src = st.kind === "maison" ? st.raw : D2J.SONS[st.preset];
+    fabCharger({ ...src, n: src.n.map(f => f * st.hauteur), d: src.d * st.duree });
+    $("#fPour").value = m; fabJouer();
+    if (innerWidth < 1100) $("aside").scrollIntoView({ behavior: "smooth" });
+    toast("🧪 Le bruitage est dans la fabrique : change-le, puis « C'est mon son ! »");
+  };
+  d.querySelector("[data-a=rec]").onclick = e => enregistrerVoix(m, e.currentTarget);
+  return d;
+}
+function majLigne(m, selectAussi = true) {
+  const d = document.querySelector(`.son[data-m="${m}"]`); if (!d) return;
+  const st = lire(m), sel = d.querySelector("select");
+  d.classList.toggle("voix", st.kind === "voix"); d.classList.toggle("aucun", st.kind === "aucun");
+  const modifie = st.kind === "preset" && (st.hauteur !== 1 || st.duree !== 1);
+  const tag = st.kind === "voix" ? `<span class="tag perso">🎙️ ta voix</span>` : st.kind === "maison" ? `<span class="tag perso">🧪 fait maison</span>`
+    : st.kind === "aucun" ? `<span class="tag">silence</span>` : st.base && !modifie ? `<span class="tag">son de base</span>` : modifie ? `<span class="tag perso">✏️ changé</span>` : "";
+  d.querySelector(".quand").innerHTML = esc(D2J.MOMENTS[m][0]) + "<br>" + tag;
+  if (selectAussi || sel.options.length === 0) {
+    sel.innerHTML = (st.kind === "voix" ? `<option value="_voix">🎙️ ma voix</option>` : "") + (st.kind === "maison" ? `<option value="_maison">🧪 mon bruitage fait maison</option>` : "")
+      + Object.entries(D2J.SONS).map(([k, p]) => `<option value="${k}">${esc(p.label)}${k === defaut(m) ? " (de base)" : ""}</option>`).join("")
+      + `<option value="aucun">🙊 aucun son</option>`;
+    sel.value = st.kind === "voix" ? "_voix" : st.kind === "maison" ? "_maison" : st.kind === "aucun" ? "aucun" : st.preset;
+  }
+  d.querySelector("[data-r=h]").value = posH(st.hauteur); d.querySelector("[data-r=d]").value = posD(st.duree);
+}
+function renderSons() {
+  const el = $("#sons");
+  if (!el.children.length) for (const m of MOMENTS) el.appendChild(ligne(m));
+  for (const m of MOMENTS) majLigne(m);
+}
+function flash(m) {
+  const d = document.querySelector(`.son[data-m="${m}"]`); if (!d) return;
+  d.classList.add("flash"); setTimeout(() => d.classList.remove("flash"), 900);
+}
+
+/* --- ta voix au micro (2 secondes max), rangée dans mes-jeux/<nom>/sons/ */
+let recorder = null;
+async function enregistrerVoix(m, b) {
+  if (recorder) { recorder.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = []; const rec = recorder = new MediaRecorder(stream);
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); clearInterval(b._t);
+      const blob = new Blob(chunks, { type: rec.mimeType }), ext = /ogg/.test(rec.mimeType) ? "ogg" : /mp4/.test(rec.mimeType) ? "m4a" : "webm";
+      recorder = null; b.classList.remove("rec"); b.textContent = "🎙️";
+      let url;
+      try { url = await D2Web.envoyerFichier(`sons/${m}-${Date.now() % 100000}.${ext}`, blob); }
+      catch { url = await D2Web.blobToDataURL(blob); }
+      ecrire(m, { kind: "voix", url }); majLigne(m); flash(m); jouerMoment(m);
+      toast("🎙️ Ta voix est enregistrée !");
+    };
+    rec.start(); b.classList.add("rec");
+    let reste = 2; b.textContent = "⏹ " + reste;
+    b._t = setInterval(() => { reste--; if (reste > 0) b.textContent = "⏹ " + reste; }, 1000);
+    setTimeout(() => rec.state === "recording" && rec.stop(), 2100);
+  } catch { recorder = null; toast("🎙️ Micro indisponible (autorise-le dans le navigateur)", 4000); }
+}
+
+/* ================================================================== 2. la fabrique de bruitages */
+let fab = null, fabForme = "monte", fabFiltre = "eteint";
+const ARPEGE = [0, 4, 7, 12, 16, 19, 24];
+// note de départ : réglette 0..67 (aigu → grave) = demi-tons autour du la 440
+const noteVersPos = f => clamp(Math.round(31 - 12 * Math.log2(f / 440)), 0, 67), posVersNote = p => 440 * 2 ** ((31 - p) / 12);
+const dureeVersPos = d => clamp(Math.round(30 * Math.log(d / .02) / Math.log(30)), 0, 30), posVersDuree = p => .02 * 30 ** (p / 30);
+const glisseVersPos = s => s ? clamp(Math.round(4 * Math.log2(s)), -12, 12) : 0, posVersGlisse = p => p ? 2 ** (p / 4) : 0;
+const FILTRES = { eteint: [3000, 150], monte: [300, 4000], reste: [1500, 1500] };
+
+function fabCharger(src) {
+  const p = { o: src.o || "square", n: (src.n || [440]).map(f => clamp(f, 30, 5000)), d: src.d || .1, v: src.v || .07 };
+  if (src.s) p.s = src.s;
+  if (src.b) { p.b = src.b; p.f = src.f || 2000; p.fe = src.fe || p.f; }
+  fab = p;
+  const n = p.n; // on devine la forme des notes et du souffle, pour les boutons
+  if (n.length > 1) { const iMax = n.indexOf(Math.max(...n)); fabForme = iMax > 0 && iMax < n.length - 1 ? "vague" : n[n.length - 1] >= n[0] ? "monte" : "descend"; }
+  if (p.b) fabFiltre = p.fe < p.f * .7 ? "eteint" : p.fe > p.f * 1.4 ? "monte" : "reste";
+  renderFab();
+}
+function fabNotes(nb) { // refait les notes à partir de la première
+  const f0 = fab.n[0];
+  let iv = ARPEGE.slice(0, nb);
+  if (fabForme === "descend") iv = iv.map(x => -x);
+  if (fabForme === "vague") { const up = ARPEGE.slice(0, Math.ceil((nb + 1) / 2)); iv = up.concat(up.slice(0, -1).reverse()).slice(0, nb); }
+  fab.n = iv.map(x => clamp(f0 * 2 ** (x / 12), 30, 5000));
+}
+function fabPropre() { // l'objet rangé dans jeu.sons : { o, n, d, s, v, b, f, fe }
+  const p = { o: fab.o, n: fab.n.map(f => Math.round(f)), d: r2(fab.d, 3) };
+  if (fab.s) p.s = r2(fab.s); p.v = r2(fab.v, 3);
+  if (fab.b) { p.b = r2(fab.b); p.f = Math.round(fab.f); p.fe = Math.round(fab.fe); }
+  return p;
+}
+function renderFab() {
+  document.querySelectorAll("#fOnde button").forEach(b => b.classList.toggle("on", b.dataset.v === fab.o));
+  $("#fNote").value = noteVersPos(fab.n[0]);
+  $("#fGlisse").value = glisseVersPos(fab.s);
+  $("#fDuree").value = dureeVersPos(fab.d);
+  $("#fNb").value = fab.n.length; $("#fNbOut").textContent = fab.n.length;
+  $("#fFormeRow").classList.toggle("off", fab.n.length < 2);
+  document.querySelectorAll("#fForme button").forEach(b => b.classList.toggle("on", b.dataset.v === fabForme));
+  $("#fBruit").value = Math.round((fab.b || 0) * 10);
+  $("#fFiltreRow").classList.toggle("off", !fab.b);
+  document.querySelectorAll("#fFiltre button").forEach(b => b.classList.toggle("on", b.dataset.v === fabFiltre));
+  $("#fVol").value = Math.round(fab.v * 100);
+  dessiner();
+}
+let fabT0 = 0, fabLen = 0;
+function fabJouer() { S.ctx(); S.synth(fabPropre()); fabT0 = performance.now(); fabLen = dureeTotale(fab); dessiner(); }
+const dureeTotale = p => p.n.length * p.d * .85 + p.d * .15;
+function dessiner() { // le « dessin du son » : le temps de gauche à droite, l'aigu en haut
+  const c = $("#dessin"), w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (!w) return;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const p = fab, total = dureeTotale(p), span = Math.max(total, .3) * 1.05, pad = 10;
+  const X = t => pad + (t / span) * (w - 2 * pad), Y = f => h - pad - (Math.log(clamp(f, 40, 5000) / 40) / Math.log(5000 / 40)) * (h - 2 * pad);
+  g.strokeStyle = "#f1ebdf"; g.lineWidth = 1;
+  for (const f of [100, 300, 1000, 3000]) { g.beginPath(); g.moveTo(0, Y(f)); g.lineTo(w, Y(f)); g.stroke(); }
+  if (p.b) { // le souffle : des petits points autour d'une bande qui bouge
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const nb = Math.round(260 * p.b);
+    for (let i = 0; i < nb; i++) {
+      const u = rnd(), t = u * total, fc = p.f * (p.fe / p.f) ** u, y = Y(fc * 2 ** ((rnd() - .5) * 2.4));
+      g.fillStyle = `rgba(122,112,100,${(.55 * (1 - u) + .08).toFixed(2)})`; g.fillRect(X(t), y, 2.2, 2.2);
+    }
+  }
+  g.lineCap = "round"; g.lineWidth = 6;
+  p.n.forEach((f, i) => {
+    const t = i * p.d * .85, f2 = p.s ? f * p.s : f;
+    const grad = g.createLinearGradient(X(t), 0, X(t + p.d), 0); grad.addColorStop(0, "#e8590c"); grad.addColorStop(1, "rgba(232,89,12,.25)");
+    g.strokeStyle = grad; g.beginPath(); g.moveTo(X(t), Y(f)); g.lineTo(X(t + p.d), Y(f2)); g.stroke();
+  });
+  const el = (performance.now() - fabT0) / 1000;
+  if (el < fabLen + .05) {
+    g.strokeStyle = "#2b2620"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(el), 4); g.lineTo(X(el), h - 4); g.stroke();
+    requestAnimationFrame(dessiner);
+  }
+}
+function fabSurprise() {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const nb = Math.random() < .5 ? 1 : 2 + Math.floor(Math.random() * 4);
+  fab = { o: pick(ONDES)[0], n: [posVersNote(8 + Math.floor(Math.random() * 44))], d: posVersDuree(4 + Math.floor(Math.random() * 18)), v: .07 };
+  if (nb === 1 || Math.random() < .35) { const s = Math.round(Math.random() * 20 - 10); if (s) fab.s = posVersGlisse(s); }
+  fabForme = pick(["monte", "descend", "vague"]); fabNotes(nb);
+  if (Math.random() < .3) { fab.b = r2(.2 + Math.random() * .8, 1); fabFiltre = pick(Object.keys(FILTRES)); [fab.f, fab.fe] = FILTRES[fabFiltre]; }
+  renderFab(); fabJouer();
+}
+function initFab() {
+  $("#fOnde").innerHTML = ONDES.map(([o, , l]) => `<button data-v="${o}">${l}</button>`).join("");
+  document.querySelectorAll("#fOnde button").forEach(b => b.onclick = () => { fab.o = b.dataset.v; renderFab(); fabJouer(); });
+  const DEPARTS = ["piece", "tir", "explosion", "saut", "magie", "rebond"];
+  $("#depart").innerHTML = `<span class="hint" style="align-self:center">Pars de…</span>` + DEPARTS.map(k => `<button data-k="${k}">${esc(D2J.SONS[k].label)}</button>`).join("");
+  document.querySelectorAll("#depart button").forEach(b => b.onclick = () => { fabCharger(D2J.SONS[b.dataset.k]); fabJouer(); });
+  const glisse = (id, f) => { $(id).oninput = () => { f(+$(id).value); renderFab(); }; $(id).onchange = fabJouer; };
+  glisse("#fNote", p => { const r = posVersNote(p) / fab.n[0]; fab.n = fab.n.map(f => clamp(f * r, 30, 5000)); });
+  glisse("#fGlisse", p => { const s = posVersGlisse(p); if (s) fab.s = s; else delete fab.s; });
+  glisse("#fDuree", p => { fab.d = posVersDuree(p); });
+  glisse("#fNb", n => fabNotes(n));
+  glisse("#fBruit", x => { if (x) { if (!fab.b) [fab.f, fab.fe] = FILTRES[fabFiltre]; fab.b = x / 10; } else { delete fab.b; delete fab.f; delete fab.fe; } });
+  glisse("#fVol", x => { fab.v = x / 100; });
+  document.querySelectorAll("#fForme button").forEach(b => b.onclick = () => { fabForme = b.dataset.v; fabNotes(fab.n.length); renderFab(); fabJouer(); });
+  document.querySelectorAll("#fFiltre button").forEach(b => b.onclick = () => { fabFiltre = b.dataset.v; [fab.f, fab.fe] = FILTRES[fabFiltre]; renderFab(); fabJouer(); });
+  $("#fJouer").onclick = fabJouer;
+  $("#fSurprise").onclick = fabSurprise;
+  $("#fPour").innerHTML = MOMENTS.map(m => `<option value="${m}">${esc(D2J.MOMENTS[m][0])}</option>`).join("");
+  $("#fMettre").onclick = () => {
+    const m = $("#fPour").value;
+    ecrire(m, { kind: "maison", raw: fabPropre(), hauteur: 1, duree: 1 }); majLigne(m); flash(m); jouerMoment(m);
+    toast(`✅ Ton bruitage joue maintenant quand : ${D2J.MOMENTS[m][0]}`);
+  };
+  addEventListener("resize", dessiner);
+  fabCharger(D2J.SONS.piece);
+}
+
+/* ================================================================== 3. la musique */
+const NOMS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const FR = ["do", "do♯", "ré", "ré♯", "mi", "fa", "fa♯", "sol", "sol♯", "la", "la♯", "si"];
+const TEINTE = [0, 15, 30, 40, 52, 105, 135, 165, 200, 265, 290, 320]; // une couleur par note
+const couleur = midi => `hsl(${TEINTE[midi % 12]} 78% 58%)`;
+const versMidi = n => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(n || ""); if (!m) return null; return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + (+m[3] + 1) * 12; };
+const versNom = midi => NOMS[midi % 12] + (Math.floor(midi / 12) - 1);
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+const GAMMES = {
+  jolie: { label: "🌈 toujours jolies", pcs: [0, 2, 4, 7, 9], mel: [60, 84] },
+  joyeuse: { label: "😊 joyeuses", pcs: [0, 2, 4, 5, 7, 9, 11], mel: [60, 84] },
+  inquietante: { label: "🐉 inquiétantes", pcs: [9, 11, 0, 2, 4, 5, 8], mel: [57, 81] },
+};
+const BASSE = [40, 52]; // de mi grave à mi
+const TAMBOURS = [["k", "🦶 boum", "🦶"], ["s", "🥁 tchak", "🥁"], ["h", "✨ tss", "✨"]];
+const WAVE = Object.fromEntries(ONDES.map(([o, k]) => [k, o]));
+const pas = s => (s || "").split(/[\s|]+/).filter(Boolean);
+
+let compo = null;          // { tempo, instrument, gamme, N, mel[], bas[], bat[] } : ce qu'affiche la grille
+let cible = "jeu";         // "jeu", "niveau:0", "boss"
+const gardees = {};        // les musiques composées, gardées si on choisit ensuite un morceau tout prêt
+let enLecture = false;
+
+function deviner(c) { // quelles notes (gamme) vont le mieux avec ce morceau ?
+  const notes = [...c.bas, ...c.mel].filter(x => x != null);
+  if (!notes.length) return c.gamme || "jolie";
+  const score = k => notes.filter(x => !GAMMES[k].pcs.includes(x % 12)).length; // le moins de notes « en dehors »
+  const l = Object.keys(GAMMES).sort((a, b) => score(a) - score(b));
+  // à égalité entre joyeuses et inquiétantes : un morceau qui part d'un la sonne plutôt inquiétant
+  if (score("joyeuse") === score("inquietante") && score("jolie") > score("joyeuse")) return notes[0] % 12 === 9 ? "inquietante" : "joyeuse";
+  return l[0];
+}
+function depuisSpec(spec, gamme) { // un morceau (texte) → la grille
+  spec = D2J.musiqueDe(spec);
+  const t = spec ? [pas(spec.melodie), pas(spec.basse), (spec.batterie || "").replace(/\s+/g, "").split("")] : [[], [], []];
+  const N = Math.max(...t.map(x => x.length)) > 32 ? 64 : 32;
+  const remplir = (toks, f) => Array.from({ length: N }, (_, i) => toks.length ? f(toks[i % toks.length]) : null);
+  const c = { tempo: spec ? spec.tempo || 120 : 120, instrument: spec && WAVE[spec.instrument] ? spec.instrument : "carre", N,
+    mel: remplir(t[0], versMidi), bas: remplir(t[1], versMidi), bat: remplir(t[2], x => "ksh".includes(x) ? x : null) };
+  c.gamme = gamme || deviner(c);
+  if (Math.max(...t.map(x => x.length)) > 64) toast("Ce morceau est très long : la grille n'en montre que le début.", 4000);
+  return c;
+}
+function versSpec(c) { // la grille → le format de jeu.json
+  return { tempo: c.tempo, instrument: c.instrument,
+    melodie: c.mel.map(x => x == null ? "-" : versNom(x)).join(" "),
+    basse: c.bas.map(x => x == null ? "-" : versNom(x)).join(" "),
+    batterie: c.bat.map(x => x || "-").join("") };
+}
+const vide = c => ![...c.mel, ...c.bas, ...c.bat].some(x => x != null);
+
+/* --- pour qui est la musique : tout le jeu, un niveau, le boss */
+function cibles() {
+  const l = [["jeu", "🎮 tout le jeu"]];
+  setup.niveaux.forEach((n, i) => l.push(["niveau:" + i, `🗺️ niveau ${i + 1}${n.nom ? " · " + n.nom : ""}`]));
+  if (setup.boss) l.push(["boss", "🐉 le boss"]);
+  return l;
+}
+function valeur() { // la musique rangée pour la cible (null = rien de spécial)
+  if (cible === "jeu") return setup.musique || null;
+  if (cible === "boss") return (setup.boss || {}).musique || null;
+  return (setup.niveaux[+cible.split(":")[1]] || {}).musique || null;
+}
+function effective() { // ce qu'on entend vraiment pour cette cible
+  const v = valeur();
+  if (v) return v;
+  if (cible === "boss") return "boss";
+  if (cible !== "jeu") return setup.musique || null;
+  return null;
+}
+function ranger(v) {
+  if (cible === "jeu") setup.musique = v || null;
+  else if (cible === "boss") { if (v) setup.boss.musique = v; else delete setup.boss.musique; }
+  else { const n = setup.niveaux[+cible.split(":")[1]]; if (v) n.musique = v; else delete n.musique; }
+  save();
+}
+const estPerso = v => v && typeof v === "object";
+
+function renderCibles() {
+  const l = cibles();
+  if (!l.some(([k]) => k === cible)) cible = "jeu";
+  $("#cible").innerHTML = l.map(([k, t]) => `<option value="${k}"${k === cible ? " selected" : ""}>${esc(t)}</option>`).join("");
+  $("#cibleBox").style.display = l.length > 1 ? "" : "none";
+}
+function renderMorceaux() {
+  const v = valeur(), cur = estPerso(v) ? "_perso" : v || "";
+  const rien = cible === "jeu" ? ["", "🔇 pas de musique", "Pas de musique pendant le jeu"]
+    : cible === "boss" ? ["", "↩️ de base", "La musique 🐉 boss quand il arrive (si le jeu a une musique)"]
+    : ["", "↩️ comme le jeu", "La même musique que tout le jeu"];
+  const btn = ([k, t, title]) => `<button class="choix${k === cur ? " on" : ""}" data-k="${k}"${title ? ` title="${esc(title)}"` : ""}>${esc(t)}</button>`;
+  $("#morceaux").innerHTML = btn(rien) + Object.entries(D2J.MUSIQUES).map(([k, m]) => btn([k, m.label])).join("")
+    + btn(["_perso", "🎼 ma musique", "La musique que tu composes dans la grille"]) + `<span class="spacer"></span>`
+    + `<button class="primary big" id="mJouer">${enLecture ? "⏹ Arrêter" : "▶ Écouter"}</button>`;
+  $("#morceaux").querySelectorAll("button.choix").forEach(b => b.onclick = () => choisirMorceau(b.dataset.k));
+  $("#mJouer").onclick = () => enLecture ? arreter() : jouer();
+  const eff = effective();
+  $("#copie").textContent = estPerso(v) ? "🎼 Ta musique à toi. Chaque case que tu changes est enregistrée."
+    : eff ? `Tu écoutes « ${(D2J.MUSIQUES[eff] || {}).label || eff} »${!v ? (cible === "boss" ? " (de base)" : " (celle du jeu)") : ""}. Si tu changes une case, ça devient ta musique à toi (une copie).`
+    : "Pas de musique pour l'instant. Clique dans la grille pour composer la tienne !";
+}
+function choisirMorceau(k) {
+  const v = valeur();
+  if (estPerso(v)) { gardees[cible] = v; if (k !== "_perso") toast("Ta musique est gardée : clique sur « 🎼 ma musique » pour la retrouver.", 4000); }
+  if (k === "_perso") {
+    if (!estPerso(v)) { const s = gardees[cible] || versSpec(compo); ranger(s); compo = depuisSpec(s); }
+  } else { ranger(k || null); compo = depuisSpec(effective(), undefined); }
+  renderMusique();
+  if (effective()) jouer(); else arreter();
+}
+function modifie(garderPos = true) { // une case, la vitesse ou l'instrument a changé → c'est la musique perso de la cible
+  const s = versSpec(compo); ranger(s); gardees[cible] = s;
+  renderMorceaux();
+  if (enLecture) jouer(garderPos);
+}
+
+/* --- la grille */
+function lignes(range, used, pcs) {
+  const set = new Set(used.filter(x => x != null));
+  for (let m = range[0]; m <= range[1]; m++) if (pcs.includes(m % 12)) set.add(m);
+  return [...set].sort((a, b) => b - a).map(m => ({ m, extra: !pcs.includes(m % 12) || m < range[0] || m > range[1] }));
+}
+function renderGrille() {
+  const c = compo, g = GAMMES[c.gamme], el = $("#grille"), N = c.N;
+  el.style.setProperty("--n", N);
+  const place = $(".grille-scroll").clientWidth - 96; // des cases aussi grandes que possible
+  el.style.setProperty("--c", clamp(Math.floor(place / N), 18, 36) + "px");
+  const cls = i => "case" + ((i + 1) % 8 === 0 ? " mesure" : (i + 1) % 2 === 0 ? " temps" : "") + (Math.floor(i / 8) % 2 ? " paire" : "");
+  let h = "";
+  const titre = (t, s) => `<div class="titre-piste">${t} <small>${s}</small></div>`;
+  const rangee = (piste, rows, val, label) => {
+    let out = "";
+    for (const r of rows) {
+      out += `<div class="lab${r.extra ? " extra" : ""}">${label(r)}</div>`;
+      for (let i = 0; i < N; i++) {
+        const on = val[i] === r.v;
+        out += `<div class="${cls(i)}${r.do ? " do" : ""}${on ? " on" : ""}" data-t="${piste}" data-v="${r.v}" data-c="${i}"${r.e ? ` data-e="${r.e}"` : ""}${on ? ` style="background:${r.col}"` : ""}></div>`;
+      }
+    }
+    return out;
+  };
+  const notes = list => list.map((r, i) => ({ v: r.m, extra: r.extra, col: couleur(r.m), do: r.m % 12 === 0 && i > 0 }));
+  const labNote = r => `${FR[r.v % 12]}<i style="background:${r.col}"></i>`;
+  h += `<div class="lab"></div>` + Array.from({ length: N }, (_, i) => `<div class="num">${i % 8 === 0 ? i / 8 + 1 : ""}</div>`).join("");
+  h += titre("🎤 La mélodie", "🐭 aigu en haut, 🐻 grave en bas");
+  h += `<div class="piste-m" style="display:contents">${rangee("m", notes(lignes(g.mel, c.mel, g.pcs)), c.mel, labNote)}</div>`;
+  h += titre("🎸 La basse", "les notes graves qui accompagnent");
+  h += `<div class="piste-b" style="display:contents">${rangee("b", notes(lignes(BASSE, c.bas, g.pcs)), c.bas, labNote)}</div>`;
+  h += titre("🥁 La batterie", "un seul coup par colonne");
+  h += `<div class="piste-d" style="display:contents">${rangee("d", TAMBOURS.map(([k, l, e]) => ({ v: k, col: "#ffd8a8", e, l })), c.bat, r => r.l)}</div>`;
+  h += `<div id="tete"></div>`;
+  el.innerHTML = h;
+}
+function poser(t, v, col, mettre) { // une note dans une colonne (et une seule)
+  const arr = t === "m" ? compo.mel : t === "b" ? compo.bas : compo.bat;
+  const val = t === "d" ? v : +v;
+  if (mettre) { if (arr[col] === val) return false; arr[col] = val; }
+  else { if (arr[col] !== val) return false; arr[col] = null; }
+  document.querySelectorAll(`#grille [data-t="${t}"][data-c="${col}"]`).forEach(d => {
+    const on = (t === "d" ? d.dataset.v : +d.dataset.v) === arr[col];
+    d.classList.toggle("on", on); d.style.background = on ? (t === "d" ? "#ffd8a8" : couleur(+d.dataset.v)) : "";
+  });
+  return true;
+}
+function ecouterCase(t, v) {
+  S.ctx();
+  if (t === "m") S.synth({ o: WAVE[compo.instrument], n: [hz(+v)], d: .22, v: .06 });
+  else if (t === "b") S.synth({ o: "triangle", n: [hz(+v)], d: .25, v: .1 });
+  else S.synth(v === "k" ? { o: "sine", n: [150], d: .14, s: .27, v: .15 } : v === "s" ? { o: "triangle", n: [180], d: .12, v: .03, b: 1, f: 1800, fe: 1800 } : { o: "sine", n: [6000], d: .04, v: .004, b: .6, f: 7000, fe: 7000 });
+}
+let peinture = null; // glisser la souris pour poser (ou enlever) plusieurs notes
+function initGrille() {
+  const el = $("#grille");
+  const caseDe = e => { const d = document.elementFromPoint(e.clientX, e.clientY); return d && d.classList.contains("case") && el.contains(d) ? d : null; };
+  el.addEventListener("pointerdown", e => {
+    const d = caseDe(e); if (!d) return;
+    e.preventDefault();
+    const { t, v, c } = d.dataset, mettre = !d.classList.contains("on");
+    peinture = { t, v, mettre, last: d };
+    poser(t, v, +c, mettre); if (mettre) ecouterCase(t, v);
+    modifie();
+  });
+  addEventListener("pointermove", e => {
+    if (!peinture) return;
+    const d = caseDe(e); if (!d || d === peinture.last || d.dataset.t !== peinture.t) return;
+    peinture.last = d;
+    if (d.dataset.v !== peinture.v) return; // on reste sur sa ligne
+    if (poser(d.dataset.t, d.dataset.v, +d.dataset.c, peinture.mettre)) modifie();
+  });
+  addEventListener("pointerup", () => { peinture = null; });
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderGrille, 150); });
+  $("#tempo").oninput = () => { compo.tempo = +$("#tempo").value; modifie(); };
+  $("#instrument").innerHTML = ONDES.map(([, k, l]) => `<button data-v="${k}">${l}</button>`).join("");
+  document.querySelectorAll("#instrument button").forEach(b => b.onclick = () => {
+    compo.instrument = b.dataset.v; renderReglagesMusique(); modifie();
+    if (!enLecture) S.synth({ o: WAVE[compo.instrument], n: [523, 659, 784], d: .14, v: .06 });
+  });
+  $("#gamme").innerHTML = Object.entries(GAMMES).map(([k, g]) => `<button data-v="${k}">${g.label}</button>`).join("");
+  document.querySelectorAll("#gamme button").forEach(b => b.onclick = () => { compo.gamme = b.dataset.v; renderReglagesMusique(); renderGrille(); });
+  $("#partir").innerHTML = `<option value="">📋 Partir d'une musique toute prête…</option>` + Object.entries(D2J.MUSIQUES).map(([k, m]) => `<option value="${k}">${esc(m.label)}</option>`).join("");
+  $("#partir").onchange = () => {
+    const k = $("#partir").value; $("#partir").value = ""; if (!k) return;
+    if (estPerso(valeur()) && !vide(compo) && !confirm(`Remplacer ta musique par une copie de « ${D2J.MUSIQUES[k].label} » ?`)) return;
+    compo = depuisSpec(k); renderMusique(); modifie(false); jouer();
+  };
+  $("#blanche").onclick = () => {
+    if (!vide(compo) && !confirm("Tout effacer pour composer une nouvelle musique ?")) return;
+    compo = { ...compo, N: 32, mel: Array(32).fill(null), bas: Array(32).fill(null), bat: Array(32).fill(null) };
+    renderMusique(); modifie();
+  };
+  $("#cible").onchange = () => { cible = $("#cible").value; compo = depuisSpec(effective()); renderMusique(); if (enLecture) jouer(); };
+}
+function renderReglagesMusique() {
+  $("#tempo").value = compo.tempo;
+  document.querySelectorAll("#instrument button").forEach(b => b.classList.toggle("on", b.dataset.v === compo.instrument));
+  document.querySelectorAll("#gamme button").forEach(b => b.classList.toggle("on", b.dataset.v === compo.gamme));
+}
+function renderMusique() { renderCibles(); renderMorceaux(); renderReglagesMusique(); renderGrille(); }
+
+/* --- écouter, avec la tête de lecture qui avance */
+function jouer(garderPos = false) {
+  const spec = estPerso(valeur()) ? versSpec(compo) : effective();
+  S.ctx();
+  if (!spec) { arreter(); return; }
+  if (garderPos) S.changeMusic(spec); // on continue là où on en était
+  else { S.stopMusic(); S.startMusic(spec); }
+  if (!enLecture) { enLecture = true; renderMorceaux(); }
+}
+function arreter() { S.stopMusic(); if (enLecture) { enLecture = false; renderMorceaux(); } }
+function tete() {
+  const t = $("#tete"), m = S.music;
+  if (t) {
+    if (m && enLecture && S.ac) {
+      const step = 60 / (m.spec.tempo || 120) / 2, k = m.i - Math.ceil((m.next - S.ac.currentTime) / step);
+      const col = ((k % compo.N) + compo.N) % compo.N, c = parseFloat(getComputedStyle(t).width) || 24;
+      t.style.display = "block"; t.style.left = (92 + col * c) + "px";
+    } else t.style.display = "none";
+  }
+  requestAnimationFrame(tete);
+}
+$("#silence").onclick = () => { arreter(); };
+
+/* ================================================================== démarrage */
+function renderTout() { $("#titre").textContent = setup.titre ? "· " + setup.titre : ""; renderSons(); renderMusique(); }
+(async () => {
+  if (!D2Web.API) { document.body.innerHTML = `<div class="nope"><h2>Lance d'abord l'éditeur</h2><p>Dans le terminal, dans le dossier du projet :</p><pre>uv run d2j-editeur</pre><p>La page s'ouvre toute seule.</p></div>`; return; }
+  try { setup = await D2Web.ouvrir(new URLSearchParams(location.search).get("jeu")); }
+  catch (e) { document.body.innerHTML = `<div class="nope"><h2>😕 Ce jeu ne s'ouvre pas</h2><p>${esc(e.message)}</p></div>`; return; }
+  D2Web.nav($("#tabs")); D2Web.choixDuJeu($("#jeu"));
+  S.sons = setup.sons;
+  initFab(); initGrille();
+  compo = depuisSpec(effective());
+  renderTout();
+  requestAnimationFrame(tete);
+  // Claude (ou une autre page) a modifié jeu.json : on suit, sans couper la musique pour rien
+  D2Web.quandChange(s => {
+    setup = s; S.sons = setup.sons;
+    renderSons(); renderCibles();
+    const avant = JSON.stringify(versSpec(compo)), apres = depuisSpec(effective(), compo.gamme);
+    if (JSON.stringify(versSpec(apres)) !== avant) {
+      compo = depuisSpec(effective()); renderReglagesMusique(); renderGrille();
+      if (enLecture) jouer(true);
+    }
+    renderMorceaux();
+    $("#titre").textContent = setup.titre ? "· " + setup.titre : "";
+    toast("🔄 Le jeu a été mis à jour");
+  });
+})();
+</script>
+</body>
+</html>

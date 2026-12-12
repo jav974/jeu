@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dessin2jeu · le studio des persos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🧑‍🎨%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="commun.css">
+<style>
+  main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 360px; gap: 16px; padding: 0 20px 20px; align-items: start; }
+  aside { max-height: calc(100vh - 110px); overflow: auto; position: sticky; top: 10px; padding-right: 2px; }
+  .lib { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lib + h3, h3.group { font-size: 13px; color: var(--muted); margin: 12px 0 6px; font-weight: 700; }
+  h3.group:first-of-type { margin-top: 4px; }
+  .upload { display: flex; gap: 8px; margin-bottom: 8px; } .upload button { flex: 1; }
+  /* l'établi */
+  .stage { position: relative; height: max(300px, 46vh); border-radius: 14px; border: 1px solid var(--line); overflow: hidden; }
+  .stage canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage.brush canvas { cursor: none; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 700; color: var(--muted); pointer-events: none; text-align: center; }
+  #taille { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .bench h2 .right button { padding: 4px 10px; }
+  .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .strip figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+  .strip canvas { width: 100%; height: 150px; display: block; border-radius: 8px; image-rendering: pixelated; }
+  .strip figcaption { font-weight: 700; font-size: 14px; padding: 4px 2px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .strip figcaption .mini { margin-left: auto; display: flex; align-items: center; gap: 4px; font-weight: 400; }
+  .strip figcaption input[type=range] { width: 70px; accent-color: var(--accent); }
+  .strip figcaption select { font-size: 12px; padding: 2px 4px; }
+  /* outils */
+  .tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tools button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-size: 22px; line-height: 1; }
+  .tools button span { font-size: 12px; color: var(--muted); }
+  .tools button.on { background: var(--accent-soft); border-color: var(--accent); }
+  .tools button.on span { color: var(--ink); font-weight: 600; }
+  .opts { margin-top: 10px; padding: 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .opts[hidden], [hidden] { display: none !important; }
+  .opts .row > label { flex-basis: 110px; }
+  .opts .ok { display: flex; gap: 8px; margin-top: 8px; } .opts .ok button { flex: 1; }
+  .swatches { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; align-items: center; }
+  .swatches button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+  .swatches button.on { box-shadow: 0 0 0 2px var(--accent); }
+  .swatches input[type=color] { width: 30px; height: 26px; padding: 0; border: 0; background: none; }
+  /* variantes */
+  .vars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .var { display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: center; font-size: 13px; font-weight: 600; }
+  .var .thumb { cursor: default; }
+  .var .thumb canvas { width: 100%; height: 100%; object-fit: contain; }
+  .var .b { display: flex; gap: 4px; } .var .b button { flex: 1; padding: 4px 0; }
+  /* enregistrer + rôles */
+  .save .row > label { flex-basis: 90px; }
+  .save button.big { width: 100%; margin-top: 6px; }
+  .saved { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+  .saved .thumb { width: 56px; flex: none; cursor: default; }
+  .rolebtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rolebtns button { text-align: left; font-size: 14px; padding: 6px 8px; }
+  .rolebtns button.done { background: #ebfbee; border-color: var(--green); }
+  #remplacer { width: 100%; margin-top: 8px; }
+  /* animation */
+  .animrow { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: start; }
+  #pvAnim { width: 170px; height: 170px; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  .frames { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; min-height: 120px; align-items: flex-start; }
+  .frames .empty { color: var(--muted); font-size: 14px; align-self: center; padding: 0 6px; }
+  .frame { flex: none; width: 92px; display: flex; flex-direction: column; gap: 3px; }
+  .frame .thumb { width: 92px; cursor: pointer; }
+  .frame .thumb canvas { width: 100%; height: 100%; }
+  .frame .thumb .num { position: absolute; top: 2px; left: 5px; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .frame.playing .thumb { border-color: var(--line); }
+  .frame.editing .thumb { border-color: var(--accent); }
+  .frame .b { display: flex; gap: 2px; } .frame .b button { flex: 1; padding: 2px 0; font-size: 12px; }
+  .animbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .use { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .use b { font-size: 14px; margin-right: 4px; }
+  .drop { position: fixed; inset: 0; background: rgba(232, 89, 12, .12); border: 4px dashed var(--accent); display: none; place-items: center;
+          font-size: 28px; font-weight: 800; color: var(--accent); z-index: 25; }
+  body.dragging .drop { display: grid; }
+  @media (max-width: 1250px) { main { grid-template-columns: 190px minmax(0, 1fr) 300px; gap: 12px; padding: 0 12px 12px; } .lib { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rolebtns { grid-template-columns: 1fr; } .tools button span { font-size: 11px; } .bench h2 { flex-wrap: wrap; }
+    .strip figcaption .mini { margin-left: 0; width: 100%; } .strip figcaption .mini input[type=range] { flex: 1; min-width: 0; } .strip figcaption select { min-width: 0; max-width: 60%; }
+    .opts .row > label { flex-basis: 90px; } .opts .row output { width: 24px; } }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } aside { max-height: 40vh; position: static; } .strip { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">🎨 dessin2jeu</span>
+  <select id="jeu" aria-label="Quel jeu ?"></select>
+  <span class="spacer"></span>
+  <span class="hint">Transforme tes dessins en vrais persos de jeu vidéo !</span>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main>
+  <aside>
+    <section class="card">
+      <h2>🖍️ Mes dessins <span class="right hint" id="libCount"></span></h2>
+      <div class="upload"><button id="pick">📂 Ajouter un dessin</button></div>
+      <input id="file" type="file" accept="image/*,.heic,.heif" hidden>
+      <div id="lib"></div>
+      <div class="hint" style="margin-top:8px">Clique sur un dessin pour le mettre sur l'établi. Tu peux aussi glisser une image sur la page.</div>
+    </section>
+  </aside>
+
+  <div class="center">
+    <section class="card bench">
+      <h2>🧑‍🎨 L'établi <span id="taille"></span>
+        <span class="right"><button id="undo" title="Annuler (Ctrl+Z)">↩️ Annuler</button> <button id="redo" title="Refaire">↪️ Refaire</button> <button id="debut" title="Revenir au dessin du début">⏮️ Comme au début</button></span></h2>
+      <div class="stage checker" id="stageBox"><canvas id="stage"></canvas><div id="empty">👈 Choisis un dessin à gauche</div></div>
+      <div class="strip">
+        <figure><canvas id="pvRepos"></canvas><figcaption>😌 Au repos</figcaption></figure>
+        <figure><canvas id="pvMarche"></canvas><figcaption>🚶 Quand il marche</figcaption></figure>
+        <figure><canvas id="pvPixel"></canvas><figcaption>👾 En pixel art
+          <span class="mini">🔲<input type="range" class="px" min="3" max="16" title="Taille des pixels" aria-label="Taille des pixels">
+          <select class="palette" aria-label="Couleurs du pixel art"><option value="dessin">ses couleurs</option><option value="console">console</option><option value="gameboy">Game Boy</option></select></span>
+        </figcaption></figure>
+      </div>
+    </section>
+
+    <section class="card anim">
+      <h2>🎞️ Animation <span class="right hint" id="animCount"></span></h2>
+      <div class="animrow">
+        <canvas id="pvAnim" class="checker"></canvas>
+        <div>
+          <div class="frames" id="frames"></div>
+          <div class="animbtns">
+            <button id="addFrame" class="primary">➕ Ajouter le dessin de l'établi</button>
+            <button id="replaceFrame" hidden>♻️ Mettre à jour l'image</button>
+            <select id="reprendre" aria-label="Reprendre une animation du jeu"><option value="">📥 Reprendre une animation…</option></select>
+          </div>
+          <div class="row" style="margin-top:8px"><label>⏩ Vitesse</label><input type="range" id="fps" min="1" max="15" value="8"><output id="fpsOut">8</output></div>
+        </div>
+      </div>
+      <div class="use">
+        <b>Utiliser ces images pour :</b>
+        <button data-anim="marche">🚶 La marche du héros</button>
+        <button data-anim="attaque">⚔️ L'attaque</button>
+        <button data-anim="saut">🦘 Le saut</button>
+        <button data-anim="touche">🤕 Touché</button>
+      </div>
+      <div class="hint" style="margin-top:6px">Astuce : dessine ton héros 2 fois avec les jambes un peu différentes → il marche pour de vrai ! Pour le saut : 1ʳᵉ image = il monte, 2ᵉ = il descend.</div>
+    </section>
+  </div>
+
+  <div class="right">
+    <section class="card">
+      <h2>🛠️ Outils</h2>
+      <div class="tools">
+        <button data-act="retourner" title="Le retourner comme dans un miroir">↔️<span>Retourner</span></button>
+        <button data-act="tourner" title="Le tourner d'un quart de tour">🔄<span>Tourner</span></button>
+        <button data-act="recadrer" title="Couper le vide autour du dessin">✂️<span>Recadrer</span></button>
+        <button data-tool="contour" title="Un contour comme un autocollant">🏷️<span>Contour</span></button>
+        <button data-tool="couleurs" title="Changer les couleurs">🎨<span>Couleurs</span></button>
+        <button data-tool="pixel" title="Le transformer en pixel art">👾<span>Pixel art</span></button>
+        <button data-tool="gomme" title="Effacer des petits bouts">🩹<span>Gomme</span></button>
+        <button data-tool="crayon" title="Retoucher avec un crayon">✏️<span>Crayon</span></button>
+      </div>
+      <div class="opts" data-opts="contour" hidden>
+        <div class="row"><label>📏 Épaisseur</label><input type="range" id="ctT" min="1" max="10" value="3"><output></output></div>
+        <div class="row"><label>🖍️ Couleur</label><div class="seg" id="ctC"><button data-c="#ffffff" class="on">⚪ Blanc</button><button data-c="#1d1a24">⚫ Noir</button><button data-c="#ffd43b">🟡 Jaune</button></div></div>
+        <div class="ok"><button class="primary" data-ok>✅ C'est bon !</button><button data-no>✖️ Non merci</button></div>
+      </div>
+      <div class="opts" data-opts="couleurs" hidden>
+        <div class="row"><label>🌈 Couleur</label><input type="range" id="coH" min="-180" max="180" value="0"><output></output></div>
+        <div class="row"><label>💧 Gris ↔ vif</label><input type="range" id="coS" min="0" max="250" value="100"><output></output></div>
+        <div class="row"><label>☀️ Sombre ↔ clair</label><input type="range" id="coL" min="30" max="170" value="100"><output></output></div>
+        <div class="ok"><button class="primary" data-ok>✅ C'est bon !</button><button data-no>✖️ Non merci</button></div>
+      </div>
+      <div class="opts" data-opts="pixel" hidden>
+        <div class="row"><label>🔲 Taille des pixels</label><input type="range" class="px" min="3" max="16"><output></output></div>
+        <div class="row"><label>🖍️ Couleurs</label><select class="palette"><option value="dessin">ses couleurs</option><option value="console">console 8 bits (16 couleurs)</option><option value="gameboy">Game Boy (4 verts)</option></select></div>
+        <div class="row"><label>🖊️ Contour noir</label><input type="checkbox" id="pxContour"></div>
+        <div class="ok"><button class="primary" data-ok>✅ Je le garde en pixel art</button><button data-no>✖️ Non merci</button></div>
+      </div>
+      <div class="opts" data-opts="gomme" hidden>
+        <div class="row"><label>📏 Taille</label><input type="range" class="brushSize" min="4" max="80" value="24"><output></output></div>
+        <div class="hint">Frotte sur le dessin pour effacer. Une bêtise ? ↩️ Annuler.</div>
+      </div>
+      <div class="opts" data-opts="crayon" hidden>
+        <div class="row"><label>📏 Taille</label><input type="range" class="brushSize" min="2" max="60" value="10"><output></output></div>
+        <div class="row"><label>🖍️ Couleur</label><div class="swatches" id="swatches"></div></div>
+        <div class="hint">Dessine directement sur ton perso.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>👯 Variantes <span class="right"><button id="variantes">✨ Fabriquer 3 copies</button></span></h2>
+      <div class="hint">Ton dessin dans d'autres couleurs : parfait pour avoir des ennemis tous différents !</div>
+      <div class="vars" id="vars"></div>
+    </section>
+
+    <section class="card save">
+      <h2>💾 Enregistrer dans mon jeu</h2>
+      <div class="row"><label>📝 Son nom</label><input type="text" id="nom" placeholder="dragon" maxlength="30"></div>
+      <button id="save" class="primary big">💾 Enregistrer dans mon jeu</button>
+      <div id="roles" hidden>
+        <div class="saved"><div class="thumb"><img id="savedImg" alt=""></div><div><b>✅ Enregistré !</b><div class="hint">Et maintenant, ce dessin sera…</div></div></div>
+        <div class="rolebtns" id="roleBtns"></div>
+        <button id="remplacer" hidden>🔁 Remplacer l'ancien dessin partout dans le jeu</button>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+<div class="drop">🖼️ Lâche ton dessin ici</div>
+
+<script>window.D2J = window.D2J || {};</script>
+<script src="moteur/base.js"></script>
+<script src="moteur/sons.js"></script>
+<script src="moteur/acteurs.js"></script>
+<script src="moteur/jeu.js"></script>
+<script src="moteur/monde.js"></script>
+<script src="moteur/effets.js"></script>
+<script src="moteur/combat.js"></script>
+<script src="moteur/ecrans.js"></script>
+<script src="commun.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const toast = D2Web.toast, params = new URLSearchParams(location.search);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+let jeu = D2J.normaliser({});
+let library = []; // {src, name, kind: "sprite" | "decor", group: "jeu" | "out", isNew}
+
+/* ================================================================== images de travail
+   Chaque étape du dessin est un nouveau canvas (on ne modifie jamais une étape) :
+   annuler / refaire = se déplacer dans la liste. */
+function mk(w, h) {
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  c.naturalWidth = c.width; c.naturalHeight = c.height; // pour D2J.pixelize, qui lit naturalWidth
+  return c;
+}
+const ctx = c => c.getContext("2d", { willReadFrequently: true });
+function copy(c) { const o = mk(c.width, c.height); ctx(o).drawImage(c, 0, 0); return o; }
+const urlOf = new WeakMap(); // canvas → l'adresse du fichier qui a exactement ce contenu
+function loadImg(src) {
+  return new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error("je n'arrive pas à ouvrir ce dessin")); im.src = src; });
+}
+function fromImage(im, max = 1024) { // les très grandes images sont réduites : plus rapide, et bien assez pour un jeu
+  const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, s = Math.min(1, max / Math.max(nw, nh));
+  const c = mk(nw * s, nh * s), g = ctx(c); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, c.width, c.height); return c;
+}
+
+let hist = [], hi = -1, draft = null, clean = null, source = { src: null, name: "" };
+const cur = () => hist[hi] || null;
+const shown = () => draft || cur();
+const dirty = () => !!cur() && cur() !== clean;
+function push(c) {
+  hist = hist.slice(0, hi + 1); hist.push(c);
+  if (hist.length > 40) hist.shift();
+  hi = hist.length - 1; draft = null; changed();
+}
+function undo() { if (hi > 0) { hi--; draft = null; changed(); } }
+function redo() { if (hi < hist.length - 1) { hi++; draft = null; changed(); } }
+function changed() {
+  if (DRAFT_TOOLS.has(tool)) updateDraft();
+  $("#undo").disabled = hi <= 0; $("#redo").disabled = hi >= hist.length - 1; $("#debut").disabled = !hist.length || cur() === hist[0];
+  const c = shown(); $("#taille").textContent = c ? `${c.width} × ${c.height}` : "";
+  $("#empty").hidden = !!c;
+  for (const b of $$("[data-act], [data-tool], #save, #variantes, #addFrame")) b.disabled = !c;
+  requestDraw();
+}
+function openCanvas(c, src) {
+  hist = [c]; hi = 0; clean = src.src ? c : null; source = src; if (src.src) urlOf.set(c, src.src);
+  frameEdit = null; selectTool(null); $("#nom").value = niceName(src.name || src.src || "perso");
+  $("#roles").hidden = true; changed(); renderLibrary(); renderFrames();
+}
+async function openSrc(src, name, ask = true) {
+  if (ask && dirty() && !confirm("Ouvrir un autre dessin ? Les changements que tu n'as pas enregistrés seront perdus.")) return;
+  try { openCanvas(fromImage(await loadImg(src)), { src, name }); }
+  catch (e) { toast("😕 " + e.message, 4000); }
+}
+function niceName(s) { // un nom simple pour le fichier, à partir d'où vient le dessin
+  let m, n = s;
+  if ((m = /\/out\/([^/]+)\/(sprite_0*(\d+)|decor)\.png/.exec(s))) n = m[1].split("-").filter(w => w.length > 1).slice(0, 3).join("-") + (m[3] && m[3] !== "1" ? "-" + m[3] : m[2] === "decor" ? "-decor" : "");
+  else n = s.split("/").pop().replace(/\.[a-z0-9]+$/i, "");
+  return D2Web.fichier(n).slice(0, 30) || "perso";
+}
+
+/* ================================================================== les outils (chacun rend un nouveau canvas) */
+function retourner(c) { const o = mk(c.width, c.height), g = ctx(o); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; }
+function tourner(c) { const o = mk(c.height, c.width), g = ctx(o); g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); return o; }
+function boite(c) { // le rectangle qui contient tout ce qui n'est pas transparent
+  const d = ctx(c).getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+function recadrer(c) {
+  const b = boite(c); if (!b) return null;
+  const m = 2, x = Math.max(0, b.x - m), y = Math.max(0, b.y - m), w = Math.min(c.width, b.x + b.w + m) - x, h = Math.min(c.height, b.y + b.h + m) - y;
+  if (w >= c.width && h >= c.height) return null;
+  const o = mk(w, h); ctx(o).drawImage(c, -x, -y); return o;
+}
+function contour(c, niveau, couleur) { // contour « autocollant » autour du dessin
+  const t = Math.max(1, Math.round(niveau * Math.max(c.width, c.height) / 200));
+  const sil = copy(c), sg = ctx(sil); sg.globalCompositeOperation = "source-in"; sg.fillStyle = couleur; sg.fillRect(0, 0, c.width, c.height);
+  const o = mk(c.width + 2 * t + 2, c.height + 2 * t + 2), g = ctx(o), N = clamp(Math.round(t * 3), 16, 48);
+  for (let r = t; r > 0; r -= Math.max(1, t / 3)) for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2; g.drawImage(sil, t + 1 + Math.cos(a) * r, t + 1 + Math.sin(a) * r); }
+  const id = g.getImageData(0, 0, o.width, o.height), d = id.data; // bord net, comme découpé aux ciseaux
+  for (let i = 3; i < d.length; i += 4) d[i] = clamp((d[i] - 30) * 4, 0, 255);
+  g.putImageData(id, 0, 0); g.drawImage(c, t + 1, t + 1);
+  return o;
+}
+function rgb2hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s, l];
+}
+function hsl2rgb(h, s, l) {
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+function couleurs(c, dh, sat, lum, teinte = null) { // dh en degrés ; sat et lum en % ; teinte = colorier un dessin gris
+  const o = copy(c), g = ctx(o), id = g.getImageData(0, 0, o.width, o.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    let [h, s, l] = rgb2hsl(d[i], d[i + 1], d[i + 2]);
+    if (teinte !== null && l > .12 && l < .95) { h = teinte; s = Math.max(s, .55); }
+    else h = (h + dh + 360) % 360;
+    s = clamp(s * sat / 100, 0, 1);
+    const p = hsl2rgb(h, s, l);
+    d[i] = clamp(p[0] * lum / 100, 0, 255); d[i + 1] = clamp(p[1] * lum / 100, 0, 255); d[i + 2] = clamp(p[2] * lum / 100, 0, 255);
+  }
+  g.putImageData(id, 0, 0); return o;
+}
+function analyse(c) { // couleur dominante (teinte moyenne) et « vivacité » d'un dessin
+  const s = Math.min(1, 96 / Math.max(c.width, c.height)), p = mk(c.width * s, c.height * s), g = ctx(p); g.drawImage(c, 0, 0, p.width, p.height);
+  const d = g.getImageData(0, 0, p.width, p.height).data; let x = 0, y = 0, n = 0, sat = 0, m = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue; const [h, sa, l] = rgb2hsl(d[i], d[i + 1], d[i + 2]); m++;
+    if (l < .12 || l > .95) continue; sat += sa;
+    if (sa > .25) { x += Math.cos(h * Math.PI / 180) * sa; y += Math.sin(h * Math.PI / 180) * sa; n++; }
+  }
+  return { hue: n ? (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 : null, sat: m ? sat / m : 0 };
+}
+function nomCouleur(h) {
+  if (h === null) return "gris";
+  return h < 15 ? "rouge" : h < 45 ? "orange" : h < 70 ? "jaune" : h < 160 ? "vert" : h < 250 ? "bleu" : h < 290 ? "violet" : h < 340 ? "rose" : "rouge";
+}
+/* pixel art : les mêmes réglages que le moteur du jeu (D2J.pixelize) */
+const PIX = { px: 6, palette: "dessin", contour: true };
+const heroH = () => (jeu.reglages.tailleHeros || 26) / 100 * (D2J.H || 540); // hauteur du héros dans le jeu
+const pixRows = () => Math.max(4, Math.round(heroH() / PIX.px));
+function pixel(c) {
+  const p = D2J.pixelize(c, 0, pixRows(), PIX); if (!p || p === c) return null;
+  const k = clamp(Math.round(Math.min(c.height / p.height, 1024 / Math.max(p.width, p.height))), 1, 32);
+  const o = mk(p.width * k, p.height * k), g = ctx(o); g.imageSmoothingEnabled = false; g.drawImage(p, 0, 0, o.width, o.height); return o;
+}
+
+/* ================================================================== choix de l'outil */
+const DRAFT_TOOLS = new Set(["contour", "couleurs", "pixel"]), BRUSH = new Set(["gomme", "crayon"]);
+let tool = null;
+function selectTool(t) {
+  tool = t; draft = null;
+  $$("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === t));
+  $$("[data-opts]").forEach(o => o.hidden = o.dataset.opts !== t);
+  $("#stageBox").classList.toggle("brush", BRUSH.has(t));
+  if (DRAFT_TOOLS.has(t)) updateDraft();
+  const c = shown(); $("#taille").textContent = c ? `${c.width} × ${c.height}` : "";
+  requestDraw();
+}
+let draftTimer = 0;
+function updateDraft() { // aperçu de l'outil en direct, sans encore le valider
+  cancelAnimationFrame(draftTimer);
+  draftTimer = requestAnimationFrame(() => {
+    const c = cur(); if (!c || !DRAFT_TOOLS.has(tool)) return;
+    if (tool === "contour") draft = contour(c, +$("#ctT").value, $("#ctC .on").dataset.c);
+    if (tool === "couleurs") draft = couleurs(c, +$("#coH").value, +$("#coS").value, +$("#coL").value);
+    if (tool === "pixel") draft = pixel(c);
+    $("#taille").textContent = draft ? `${draft.width} × ${draft.height}` : "";
+    requestDraw();
+  });
+}
+$$("[data-tool]").forEach(b => b.onclick = () => selectTool(tool === b.dataset.tool ? null : b.dataset.tool));
+$$("[data-act]").forEach(b => b.onclick = () => {
+  const c = cur(); if (!c) return; selectTool(null);
+  const o = { retourner, tourner, recadrer }[b.dataset.act](c);
+  if (!o) return toast(b.dataset.act === "recadrer" ? "✂️ Rien à couper : le dessin touche déjà les bords." : "😕 Ça n'a pas marché.");
+  push(o);
+});
+$$("[data-ok]").forEach(b => b.onclick = () => {
+  cancelAnimationFrame(draftTimer);
+  if (tool === "contour") draft = contour(cur(), +$("#ctT").value, $("#ctC .on").dataset.c);
+  if (tool === "couleurs") draft = couleurs(cur(), +$("#coH").value, +$("#coS").value, +$("#coL").value);
+  if (tool === "pixel") draft = pixel(cur());
+  const d = draft; selectTool(null);
+  if (d) push(d); else toast("😕 Ça n'a pas marché.");
+});
+$$("[data-no]").forEach(b => b.onclick = () => { if (tool === "couleurs") { $("#coH").value = 0; $("#coS").value = 100; $("#coL").value = 100; syncOutputs(); } selectTool(null); });
+for (const id of ["ctT", "coH", "coS", "coL"]) $("#" + id).addEventListener("input", () => { syncOutputs(); updateDraft(); });
+$$("#ctC button").forEach(b => b.onclick = () => { $$("#ctC button").forEach(x => x.classList.toggle("on", x === b)); updateDraft(); });
+function syncOutputs() { $$(".opts input[type=range]").forEach(i => { const o = i.parentElement.querySelector("output"); if (o) o.textContent = i.value; }); }
+$$(".brushSize").forEach(i => i.addEventListener("input", () => { syncOutputs(); requestDraw(); }));
+// réglages du pixel art : partagés par l'aperçu et l'outil 👾
+function setPix(k, v) { PIX[k] = v; renderPixControls(); if (tool === "pixel") updateDraft(); }
+function renderPixControls() {
+  $$(".px").forEach(i => { i.value = PIX.px; const o = i.parentElement.querySelector("output"); if (o) o.textContent = PIX.px; });
+  $$(".palette").forEach(s => s.value = PIX.palette); $("#pxContour").checked = PIX.contour;
+}
+$$(".px").forEach(i => i.oninput = () => setPix("px", +i.value));
+$$(".palette").forEach(s => s.onchange = () => setPix("palette", s.value));
+$("#pxContour").onchange = e => setPix("contour", e.target.checked);
+// crayon : quelques couleurs toutes prêtes
+let couleurCrayon = "#1d1a24";
+const SWATCHES = ["#1d1a24", "#ffffff", "#e03131", "#f76707", "#fcc419", "#2f9e44", "#1971c2", "#9c36b5", "#f783ac", "#8d5524"];
+function renderSwatches() {
+  const el = $("#swatches");
+  el.innerHTML = SWATCHES.map(c => `<button data-sw="${c}" style="background:${c}" title="${c}"${c === couleurCrayon ? ' class="on"' : ""}></button>`).join("") + `<input type="color" value="${couleurCrayon}" title="Une autre couleur">`;
+  el.querySelectorAll("[data-sw]").forEach(b => b.onclick = () => { couleurCrayon = b.dataset.sw; renderSwatches(); });
+  el.querySelector("input").oninput = e => { couleurCrayon = e.target.value; el.querySelectorAll("[data-sw]").forEach(b => b.classList.remove("on")); };
+}
+$("#undo").onclick = undo; $("#redo").onclick = redo;
+$("#debut").onclick = () => { if (hist.length && cur() !== hist[0]) { selectTool(null); push(hist[0]); } };
+addEventListener("keydown", e => {
+  if (!(e.metaKey || e.ctrlKey) || e.target.matches("input[type=text], textarea")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (k === "y") { e.preventDefault(); redo(); }
+});
+
+/* ================================================================== l'établi : affichage et pinceaux */
+const stage = $("#stage");
+let view = { ox: 0, oy: 0, s: 1 }, pointer = null, stroke = null, last = null, drawQueued = false;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawStage(); }); } }
+function fitCanvas(c) { // le canvas à la taille où il est affiché (net sur écran Retina)
+  const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  return { g, w: r.width, h: r.height };
+}
+function drawStage() {
+  const { g, w, h } = fitCanvas(stage), im = shown(); if (!im) return;
+  const pad = 24, s = Math.min((w - 2 * pad) / im.width, (h - 2 * pad) / im.height, 8);
+  const iw = im.width * s, ih = im.height * s, ox = (w - iw) / 2, oy = (h - ih) / 2;
+  view = { ox, oy, s };
+  g.save(); g.setLineDash([5, 5]); g.strokeStyle = "rgba(122,112,100,.35)"; g.strokeRect(Math.round(ox) - .5, Math.round(oy) - .5, Math.round(iw) + 1, Math.round(ih) + 1); g.restore();
+  g.imageSmoothingEnabled = s < 2; g.drawImage(im, ox, oy, iw, ih);
+  if (BRUSH.has(tool) && pointer) {
+    const r = brushSize() / 2;
+    g.beginPath(); g.arc(pointer.x, pointer.y, r, 0, Math.PI * 2);
+    g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); g.lineWidth = 1; g.strokeStyle = tool === "crayon" ? couleurCrayon : "#2b2620"; g.stroke();
+  }
+}
+const brushSize = () => +$(`[data-opts="${tool}"] .brushSize`).value;
+const toImg = e => ({ x: (e.offsetX - view.ox) / view.s, y: (e.offsetY - view.oy) / view.s });
+function dab(a, b) {
+  const g = ctx(stroke); g.save();
+  g.globalCompositeOperation = tool === "gomme" ? "destination-out" : "source-over";
+  g.strokeStyle = g.fillStyle = couleurCrayon; g.lineWidth = brushSize() / view.s; g.lineCap = g.lineJoin = "round";
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  g.beginPath(); g.arc(b.x, b.y, g.lineWidth / 2, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+stage.addEventListener("pointerdown", e => {
+  if (!BRUSH.has(tool) || !cur()) return;
+  stage.setPointerCapture(e.pointerId); stroke = copy(cur()); last = toImg(e); dab(last, last); draft = stroke; requestDraw();
+});
+stage.addEventListener("pointermove", e => {
+  pointer = { x: e.offsetX, y: e.offsetY };
+  if (stroke) { const p = toImg(e); dab(last, p); last = p; }
+  if (BRUSH.has(tool)) requestDraw();
+});
+const endStroke = () => { if (!stroke) return; const c = stroke; stroke = null; draft = null; push(c); };
+stage.addEventListener("pointerup", endStroke); stage.addEventListener("pointercancel", endStroke);
+stage.addEventListener("pointerleave", () => { pointer = null; requestDraw(); });
+addEventListener("resize", requestDraw);
+
+/* ================================================================== aperçus « dans le jeu » (mêmes mouvements que le moteur) */
+function scene(c, t, kind) {
+  const { g, w, h } = fitCanvas(c), groundY = h * .84;
+  const sky = g.createLinearGradient(0, 0, 0, groundY); sky.addColorStop(0, "#bfe1ff"); sky.addColorStop(1, "#eef7ff");
+  g.fillStyle = sky; g.fillRect(0, 0, w, groundY); g.fillStyle = "#d9efc0"; g.fillRect(0, groundY, w, h - groundY);
+  g.fillStyle = "#b2db8a"; const off = kind === "marche" ? (t * 70) % 36 : 0; // l'herbe défile quand il marche
+  for (let x = -off; x < w + 36; x += 36) g.fillRect(x, groundY + 6, 14, 4);
+  return { g, w, h, groundY };
+}
+function ombre(g, x, y, w, ah) { g.save(); g.fillStyle = "rgba(40,25,5,.18)"; g.beginPath(); g.ellipse(x, y, w * .36, ah * .045, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+function drawActor(c, t, kind) {
+  const { g, w, h, groundY } = scene(c, t, kind), im = shown(); if (!im) return;
+  let ah = h * .66, aw = ah * im.width / im.height; if (aw > w * .8) { aw = w * .8; ah = aw * im.height / im.width; }
+  const x = w / 2, y = groundY;
+  if (kind === "pixel") {
+    const p = D2J.pixelize(im, 0, pixRows(), PIX), k = ah / (p.height - (p.pad || 0) * 2), pw = p.width * k, ph = p.height * k;
+    const bob = (Math.floor(t * 2) % 2) * k;
+    g.fillStyle = "rgba(40,25,5,.2)"; g.fillRect(x - aw * .34, y - k, aw * .68, k);
+    g.imageSmoothingEnabled = false; g.drawImage(p, Math.round(x - pw / 2), Math.round(y - ph + (p.pad || 0) * k - bob), Math.round(pw), Math.round(ph));
+    return;
+  }
+  let rot = 0, bob = 0, sx = 1, sy = 1;
+  if (kind === "marche") { const p = t * 11; rot = Math.sin(p) * .09; bob = Math.abs(Math.sin(p)) * ah * .05; }
+  else { sy = 1 + Math.sin(t * 2.2) * .018; sx = 1 - Math.sin(t * 2.2) * .01; }
+  ombre(g, x, y, aw, ah);
+  g.save(); g.translate(x, y - bob); g.rotate(rot); g.scale(sx, sy); g.drawImage(im, -aw / 2, -ah, aw, ah); g.restore();
+}
+function drawAnim(t) {
+  const c = $("#pvAnim"), { g, w, h } = fitCanvas(c);
+  if (!frames.length) { g.fillStyle = "#7a7064"; g.font = "14px ui-rounded, system-ui"; g.textAlign = "center"; g.fillText("ajoute des images →", w / 2, h / 2); return; }
+  const i = Math.floor(t * fps) % frames.length, im = frames[i].c;
+  let ah = h * .8, aw = ah * im.width / im.height; if (aw > w * .9) { aw = w * .9; ah = aw * im.height / im.width; }
+  g.drawImage(im, (w - aw) / 2, h * .92 - ah, aw, ah); // comme dans le jeu : toutes les images à la même hauteur
+  $$(".frame").forEach((f, j) => f.classList.toggle("playing", j === i));
+}
+function loop(ms) {
+  const t = ms / 1000;
+  drawActor($("#pvRepos"), t, "repos"); drawActor($("#pvMarche"), t, "marche"); drawActor($("#pvPixel"), t, "pixel"); drawAnim(t);
+  requestAnimationFrame(loop);
+}
+
+/* ================================================================== variantes de couleurs */
+let variantes = [];
+const TEINTES = [[0, "rouge"], [28, "orange"], [52, "jaune"], [120, "vert"], [180, "turquoise"], [215, "bleu"], [275, "violet"], [320, "rose"]];
+function fabriquerVariantes() { // 3 copies dans 3 couleurs différentes (et différentes de l'original)
+  const c = cur(); if (!c) return;
+  const a = analyse(c), gris = a.sat < .18, h0 = a.hue === null ? 0 : a.hue;
+  const choix = TEINTES.filter(([, n]) => gris || n !== nomCouleur(a.hue)).sort(() => Math.random() - .5).slice(0, 3);
+  variantes = choix.map(([h, nom]) => ({ nom, c: gris || a.hue === null ? couleurs(c, 0, 100, 100, h) : couleurs(c, h - h0, 110, 100) }));
+  renderVariantes();
+}
+function thumbCanvas(src, size = 120) { // petite image pour les vignettes
+  const s = Math.min(1, size / Math.max(src.width, src.height)), t = mk(src.width * s, src.height * s), g = ctx(t);
+  g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, t.width, t.height); return t;
+}
+function renderVariantes() {
+  const el = $("#vars"); el.innerHTML = "";
+  variantes.forEach(v => {
+    const d = document.createElement("div"); d.className = "var";
+    d.innerHTML = `<div class="thumb"></div><span>${v.nom}</span><div class="b"><button data-w title="Le mettre sur l'établi pour le retoucher">🧑‍🎨</button><button data-s title="L'enregistrer dans mon jeu">💾</button></div>`;
+    d.querySelector(".thumb").appendChild(thumbCanvas(v.c));
+    d.querySelector("[data-w]").onclick = () => { selectTool(null); push(v.c); toast("🧑‍🎨 La copie " + v.nom + " est sur l'établi."); };
+    d.querySelector("[data-s]").onclick = async e => {
+      e.target.disabled = true;
+      try { await enregistrerDessin(v.c, `${$("#nom").value || "perso"}-${v.nom}`, false); } finally { e.target.disabled = false; }
+    };
+    el.appendChild(d);
+  });
+  $("#variantes").textContent = variantes.length ? "🎲 D'autres couleurs" : "✨ Fabriquer 3 copies";
+}
+$("#variantes").onclick = fabriquerVariantes;
+
+/* ================================================================== enregistrer et donner un rôle */
+let pris = new Set(); // noms de fichiers déjà dans images/
+function nomLibre(n) {
+  const base = D2Web.fichier(n || "perso").slice(0, 40) || "perso"; let name = base, k = 2;
+  while (pris.has(name + ".png")) name = `${base}-${k++}`;
+  pris.add(name + ".png"); return name;
+}
+async function envoyer(c, nom) { // → l'adresse du fichier (jamais d'écrasement : un nouveau nom si besoin)
+  if (urlOf.get(c)) return urlOf.get(c);
+  const blob = await new Promise(ok => c.toBlob(ok, "image/png"));
+  const url = await D2Web.envoyerFichier(`images/${nomLibre(nom)}.png`, blob);
+  urlOf.set(c, url); addToLibrary(url, url.split("/").pop(), "sprite", "jeu", true, true); renderLibrary();
+  return url;
+}
+let dernier = null; // { url, depuisEtabli }
+async function enregistrerDessin(c, nom, depuisEtabli = true) {
+  try {
+    const deja = urlOf.get(c), url = await envoyer(c, nom);
+    if (depuisEtabli && c === cur()) clean = c;
+    dernier = { url, depuisEtabli };
+    $("#savedImg").src = url; $("#roles").hidden = false; renderRoleButtons();
+    toast(deja ? "👍 Ce dessin est déjà dans ton jeu. Choisis son rôle !" : "💾 Enregistré dans ton jeu : " + url.split("/").pop());
+    $("#roles").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } catch (e) { toast("😕 Enregistrement impossible : " + e.message, 5000); }
+}
+$("#save").onclick = async () => {
+  if (!cur()) return; if (draft && DRAFT_TOOLS.has(tool)) $(`[data-opts="${tool}"] [data-ok]`).click();
+  $("#save").disabled = true;
+  try { await enregistrerDessin(cur(), $("#nom").value || "perso"); } finally { $("#save").disabled = false; }
+};
+const imageDe = e => e && typeof e === "object" ? e.image : e;
+const ROLES = [
+  { k: "heros", label: "🧚 Le héros", msg: "C'est le héros de ton jeu !", has: u => jeu.heros[0] === u && jeu.heros.length === 1, set: u => { jeu.heros = [u]; } },
+  { k: "costume", label: "🎞️ Un costume de marche en plus", msg: "Le héros change de costume en marchant !", has: u => jeu.heros.length > 1 && jeu.heros.includes(u), set: u => { if (!jeu.heros.includes(u)) jeu.heros.push(u); } },
+  { k: "objet", label: "⭐ Un objet à attraper", msg: "Un nouvel objet à attraper !", has: u => jeu.objets.includes(u), set: u => { if (!jeu.objets.includes(u)) jeu.objets.push(u); } },
+  { k: "ennemi", label: "👾 Un ennemi", msg: "Un nouvel ennemi !", has: u => jeu.ennemis.some(e => imageDe(e) === u), set: u => { if (!jeu.ennemis.some(e => imageDe(e) === u)) jeu.ennemis.push(u); } },
+  { k: "boss", label: "🐉 Le boss", msg: "C'est le boss !", has: u => imageDe(jeu.boss) === u, set: u => { jeu.boss = { pv: 12, taille: 42, tir: true, ...(jeu.boss || {}), image: u }; } },
+  { k: "decor", label: "🏞️ Le décor", msg: "C'est le décor du jeu !", has: u => jeu.decor === u, set: u => { jeu.decor = u; } },
+  { k: "projectile", label: "🔥 Sa boule de feu", msg: "Le héros tire ce dessin (touche X) !", has: u => jeu.combat.projectile === u, set: u => { jeu.combat.projectile = u; if (jeu.combat.arme === "aucune") jeu.combat.arme = "tir"; } },
+  { k: "epee", label: "🗡️ Son arme", msg: "Le héros frappe avec (touche X) !", has: u => jeu.combat.epee === u, set: u => { jeu.combat.epee = u; if (jeu.combat.arme === "aucune") jeu.combat.arme = "epee"; } },
+  { k: "murs", label: "🧱 La texture des murs", msg: "Les murs ont ton dessin !", has: u => (jeu.tuiles["#"] || {}).image === u, set: u => { jeu.tuiles["#"] = { ...(jeu.tuiles["#"] || {}), image: u }; } },
+];
+function renderRoleButtons() {
+  const el = $("#roleBtns"); el.innerHTML = ""; if (!dernier) return;
+  const u = dernier.url;
+  for (const r of ROLES) {
+    if (r.k === "costume" && (!jeu.heros.length || (jeu.heros.length === 1 && jeu.heros[0] === u))) continue;
+    const b = document.createElement("button"); b.textContent = r.label + (r.has(u) ? " ✓" : ""); b.dataset.role = r.k;
+    b.classList.toggle("done", r.has(u));
+    b.onclick = async () => { r.set(u); renderRoleButtons(); renderLibrary(); await D2Web.enregistrer(jeu); toast("✅ " + r.msg + " Va voir dans 🎮 Mon jeu."); };
+    el.appendChild(b);
+  }
+  const old = source.src, used = old && old !== u && dernier.depuisEtabli && JSON.stringify(jeu).includes(JSON.stringify(old));
+  $("#remplacer").hidden = !used;
+}
+$("#remplacer").onclick = async () => { // le dessin d'origine est remplacé par le nouveau dans tout le jeu
+  const old = source.src, u = dernier.url;
+  jeu = D2J.normaliser(JSON.parse(JSON.stringify(jeu).split(JSON.stringify(old)).join(JSON.stringify(u))));
+  source = { src: u, name: source.name }; renderRoleButtons(); renderLibrary(); await D2Web.enregistrer(jeu);
+  toast("🔁 C'est fait : le nouveau dessin remplace l'ancien partout dans le jeu !", 4000);
+};
+
+/* ================================================================== animation */
+let frames = [], fps = 8, frameEdit = null; // frames : [{ c, url }]
+const ANIMS = { marche: "la marche du héros", attaque: "l'attaque", saut: "le saut", touche: "le héros touché" };
+function renderFrames() {
+  const el = $("#frames"); el.innerHTML = "";
+  if (!frames.length) el.innerHTML = `<span class="empty">Pas encore d'image. Mets un dessin sur l'établi puis clique sur ➕.</span>`;
+  frames.forEach((f, i) => {
+    const d = document.createElement("div"); d.className = "frame" + (i === frameEdit ? " editing" : "");
+    d.innerHTML = `<div class="thumb" title="Le retoucher sur l'établi"><span class="num">${i + 1}</span></div><div class="b"><button data-m="-1" title="Avant"${i ? "" : " disabled"}>◀</button><button data-x title="Enlever">✖</button><button data-m="1" title="Après"${i < frames.length - 1 ? "" : " disabled"}>▶</button></div>`;
+    d.querySelector(".thumb").appendChild(thumbCanvas(f.c, 92));
+    d.querySelector(".thumb").onclick = () => {
+      if (dirty() && !confirm("Mettre cette image sur l'établi ? Les changements que tu n'as pas enregistrés seront perdus.")) return;
+      openCanvas(f.c, { src: f.url, name: $("#nom").value }); frameEdit = i; renderFrames();
+    };
+    d.querySelector("[data-x]").onclick = () => { frames.splice(i, 1); if (frameEdit === i) frameEdit = null; else if (frameEdit > i) frameEdit--; renderFrames(); };
+    d.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+      const j = i + +b.dataset.m; [frames[i], frames[j]] = [frames[j], frames[i]];
+      if (frameEdit === i) frameEdit = j; else if (frameEdit === j) frameEdit = i; renderFrames();
+    });
+    el.appendChild(d);
+  });
+  $("#animCount").textContent = frames.length ? `${frames.length} image${frames.length > 1 ? "s" : ""}` : "";
+  $("#replaceFrame").hidden = frameEdit === null; $("#replaceFrame").textContent = `♻️ Mettre à jour l'image ${frameEdit + 1}`;
+  $$("[data-anim]").forEach(b => b.disabled = !frames.length);
+  renderReprendre();
+}
+$("#addFrame").onclick = () => {
+  const c = cur(); if (!c) return;
+  frames.push({ c, url: urlOf.get(c) || null }); frameEdit = null; renderFrames();
+  toast(frames.length === 1 ? "🎞️ Image 1 ajoutée. Change un peu le dessin (ou ouvre-en un autre) et ajoute l'image 2 !" : `🎞️ Image ${frames.length} ajoutée`);
+};
+$("#replaceFrame").onclick = () => { const c = cur(); if (frameEdit === null || !c) return; frames[frameEdit] = { c, url: urlOf.get(c) || null }; toast(`♻️ Image ${frameEdit + 1} mise à jour`); frameEdit = null; renderFrames(); };
+$("#fps").oninput = e => { fps = +e.target.value; $("#fpsOut").textContent = fps; };
+$$("[data-anim]").forEach(b => b.onclick = async () => {
+  const k = b.dataset.anim; if (!frames.length) return toast("Ajoute d'abord des images avec ➕.");
+  b.disabled = true;
+  try {
+    const nom = $("#nom").value || "perso", urls = [];
+    for (const [i, f] of frames.entries()) { f.url = f.url || await envoyer(f.c, `${nom}-${k}-${i + 1}`); urls.push(f.url); }
+    if (k === "marche") jeu.heros = urls; else jeu.animations[k] = urls;
+    await D2Web.enregistrer(jeu); renderLibrary(); renderReprendre(); if (dernier) renderRoleButtons();
+    toast(`✅ Ces ${urls.length} image${urls.length > 1 ? "s" : ""} font maintenant ${ANIMS[k]} !` + (k === "marche" && urls.length < 2 ? " (avec 2 images ou plus, il bouge vraiment)" : ""), 4000);
+  } catch (e) { toast("😕 " + e.message, 5000); }
+  finally { b.disabled = false; }
+});
+function renderReprendre() { // reprendre une animation déjà dans le jeu pour la modifier
+  const s = $("#reprendre"), have = { marche: jeu.heros, attaque: jeu.animations.attaque, saut: jeu.animations.saut, touche: jeu.animations.touche };
+  s.innerHTML = `<option value="">📥 Reprendre une animation…</option>` + Object.entries(have).filter(([, l]) => l && l.length).map(([k, l]) => `<option value="${k}">${ANIMS[k]} (${l.length})</option>`).join("");
+  s.hidden = s.options.length < 2;
+}
+$("#reprendre").onchange = async e => {
+  const k = e.target.value; e.target.value = ""; if (!k) return;
+  const list = k === "marche" ? jeu.heros : jeu.animations[k];
+  try {
+    frames = await Promise.all(list.map(async u => { const c = fromImage(await loadImg(u)); urlOf.set(c, u); return { c, url: u }; }));
+    frameEdit = null; renderFrames(); toast(`📥 ${ANIMS[k]} : ${frames.length} image${frames.length > 1 ? "s" : ""}`);
+  } catch (err) { toast("😕 " + err.message, 4000); }
+};
+
+/* ================================================================== bibliothèque */
+function addToLibrary(src, name, kind = "sprite", group = "out", isNew = false, first = false) {
+  if (library.some(l => l.src === src)) return;
+  const it = { src, name, kind, group, isNew }; first ? library.unshift(it) : library.push(it);
+  if (group === "jeu") pris.add(src.split("/").pop());
+}
+function roleOf(src) {
+  if (jeu.heros.includes(src)) return "🧚"; if (jeu.objets.includes(src)) return "⭐"; if (jeu.ennemis.some(e => imageDe(e) === src)) return "👾";
+  if (imageDe(jeu.boss) === src) return "🐉"; if (jeu.decor === src) return "🏞️"; if (jeu.combat.projectile === src) return "🔥"; if (jeu.combat.epee === src) return "🗡️";
+  if (Object.values(jeu.animations).some(l => l.includes(src))) return "🎞️"; if ((jeu.tuiles["#"] || {}).image === src) return "🧱";
+  return "";
+}
+function addUsed() { // les dessins utilisés par le jeu, même s'ils viennent d'ailleurs
+  const used = [...jeu.heros, ...jeu.objets, ...jeu.ennemis.map(imageDe), imageDe(jeu.boss), jeu.combat.projectile, jeu.combat.epee, (jeu.tuiles["#"] || {}).image, ...Object.values(jeu.animations).flat()];
+  for (const u of used) if (typeof u === "string" && u && !u.startsWith("blob:") && !u.startsWith("data:")) addToLibrary(u, u.split("/").slice(-2).join("/"), "sprite", u.startsWith("/mes-jeux/") ? "jeu" : "out");
+  if (jeu.decor && typeof jeu.decor === "string") addToLibrary(jeu.decor, jeu.decor.split("/").slice(-2).join("/"), "decor", jeu.decor.startsWith("/mes-jeux/") ? "jeu" : "out");
+}
+function renderLibrary() {
+  const el = $("#lib"); el.innerHTML = "";
+  for (const [group, title] of [["jeu", "🎮 Dans mon jeu"], ["out", "✂️ Dessins détourés"]]) {
+    const items = library.filter(l => l.group === group); if (!items.length) continue;
+    el.insertAdjacentHTML("beforeend", `<h3 class="group">${title}</h3>`);
+    const grid = document.createElement("div"); grid.className = "lib";
+    for (const item of items) {
+      const d = document.createElement("div");
+      d.className = "thumb" + (item.kind === "decor" ? " decor" : "") + (item.isNew ? " new" : "") + (item.src === source.src ? " sel" : "");
+      d.title = item.name; d.innerHTML = `<img src="${item.src}" alt="" loading="lazy">`; d.dataset.src = item.src;
+      const r = roleOf(item.src); if (r) d.insertAdjacentHTML("beforeend", `<span class="badge">${r}</span>`);
+      d.onclick = () => openSrc(item.src, item.name);
+      grid.appendChild(d); item.isNew = false;
+    }
+    el.appendChild(grid);
+  }
+  $("#libCount").textContent = library.length ? library.length + " dessin" + (library.length > 1 ? "s" : "") : "";
+}
+
+/* ================================================================== ajouter un dessin (PNG détouré, ou photo à détourer) */
+async function hasTransparency(file) {
+  if (!/png|webp|gif/.test(file.type)) return false;
+  try {
+    const bmp = await createImageBitmap(file), c = mk(16, 16), g = ctx(c); g.drawImage(bmp, 0, 0, 16, 16);
+    const d = g.getImageData(0, 0, 16, 16).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 20) return true;
+  } catch {}
+  return false;
+}
+async function addFile(file) {
+  if (!file || (!file.type.startsWith("image/") && !/\.(heic|heif)$/i.test(file.name))) return toast("😕 Ce n'est pas une image.");
+  if (dirty() && !confirm("Ouvrir ce dessin ? Les changements que tu n'as pas enregistrés seront perdus.")) return;
+  if (await hasTransparency(file)) { // déjà détouré : directement sur l'établi
+    const u = URL.createObjectURL(file);
+    try { openCanvas(fromImage(await loadImg(u)), { src: null, name: file.name }); toast("🖼️ Ton dessin est sur l'établi. N'oublie pas 💾 Enregistrer !", 4000); }
+    catch (e) { toast("😕 " + e.message, 4000); } finally { URL.revokeObjectURL(u); }
+    return;
+  }
+  toast(`✂️ Je détoure « ${file.name} »…`, 15000); // une photo : le serveur découpe les dessins
+  try {
+    const r = await fetch("/api/detourer", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+    for (const s of j.sprites) addToLibrary(s, j.name, "sprite", "out", true, true);
+    if (j.decor) addToLibrary(j.decor, j.name, "decor", "out", true, true);
+    renderLibrary();
+    const first = j.sprites[0] || j.decor; if (first) await openSrc(first, j.name, false);
+    toast(`✅ ${j.sprites.length || 1} dessin${j.sprites.length > 1 ? "s" : ""} trouvé${j.sprites.length > 1 ? "s" : ""} dans la photo`, 4000);
+  } catch (e) { toast("😕 " + e.message, 5000); }
+}
+$("#pick").onclick = () => $("#file").click();
+$("#file").onchange = async e => { await addFile(e.target.files[0]); e.target.value = ""; };
+let dragDepth = 0;
+const endDrag = () => { dragDepth = 0; document.body.classList.remove("dragging"); };
+addEventListener("dragenter", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); } });
+addEventListener("dragleave", e => { if (e.dataTransfer.types.includes("Files") && --dragDepth <= 0) endDrag(); });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => { e.preventDefault(); endDrag(); if (e.dataTransfer.files[0]) await addFile(e.dataTransfer.files[0]); });
+addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ================================================================== démarrage */
+(async () => {
+  if (!D2Web.API) { document.body.innerHTML = `<div class="nope"><h2>Lance d'abord l'éditeur</h2><p>Dans le terminal, dans le dossier du projet :</p><pre>uv run d2j-editeur</pre><p>La page s'ouvre toute seule.</p></div>`; return; }
+  try { jeu = await D2Web.ouvrir(params.get("jeu")); }
+  catch (e) { document.body.innerHTML = `<div class="nope"><h2>😕 Ce jeu ne s'ouvre pas</h2><p>${e.message}</p></div>`; return; }
+  D2Web.nav($("#tabs")); D2Web.choixDuJeu($("#jeu"));
+  Object.assign(PIX, { px: jeu.style.px || 6, palette: jeu.style.palette || "dessin", contour: jeu.style.contour !== false });
+  renderPixControls(); renderSwatches(); syncOutputs(); renderFrames(); changed();
+  for (const it of await D2Web.imagesDuJeu()) addToLibrary(it.src, it.name, it.kind, "jeu");
+  addUsed();
+  for (const it of await D2Web.bibliotheque()) addToLibrary(it.src, it.name, it.kind, "out");
+  renderLibrary();
+  const first = params.get("image");
+  if (first) await openSrc(first, first, false);
+  requestAnimationFrame(loop);
+  // Claude (ou une autre page) a modifié jeu.json : on suit, sans toucher à l'établi
+  D2Web.quandChange(s => { jeu = s; addUsed(); renderLibrary(); renderReprendre(); renderRoleButtons(); toast("🔄 Le jeu a été mis à jour"); });
+})();
+</script>
+</body>
+</html>

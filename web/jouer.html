@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dessin2jeu · jouer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎮%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="commun.css">
+<style>
+  body { background: #16121f; color: #e9ecef; min-height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 10px 16px 0; } header .logo { color: #fff; }
+  nav.tabs a { color: #adb5bd; } nav.tabs a:hover { background: #2a2338; color: #fff; } nav.tabs a.on { background: #fff; color: #16121f; }
+  .stage { flex: 1; display: grid; place-items: center; padding: 0 16px 8px; }
+  canvas.game { width: min(96vw, calc((100vh - 130px) * 16 / 9)); background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .bar { display: flex; justify-content: center; gap: 10px; padding: 0 0 14px; color: #adb5bd; font-size: 14px; align-items: center; flex-wrap: wrap; }
+  .bar button { background: #2a2338; border-color: #3b3150; color: #fff; }
+  :fullscreen .stage { padding: 0; } :fullscreen canvas.game { width: min(100vw, 100vh * 16 / 9); border-radius: 0; }
+  body.test header, body.test nav, body.test .bar { display: none; }
+</style>
+</head>
+<body>
+<header><span class="logo">🎮 <span id="titre"></span></span><span class="spacer"></span><select id="jeu" aria-label="Quel jeu ?"></select></header>
+<nav class="tabs" id="tabs"></nav>
+<div class="stage" id="stage"><canvas id="game" class="game" width="960" height="540" tabindex="0"></canvas></div>
+<div class="bar"><span id="keys"></span><button id="full">⛶ Plein écran</button><button id="restart">↺ Recommencer</button><button id="export">💾 Télécharger</button></div>
+<div id="toast"></div>
+<script>window.D2J = window.D2J || {};</script>
+<script src="moteur/base.js"></script>
+<script src="moteur/sons.js"></script>
+<script src="moteur/acteurs.js"></script>
+<script src="moteur/jeu.js"></script>
+<script src="moteur/monde.js"></script>
+<script src="moteur/effets.js"></script>
+<script src="moteur/combat.js"></script>
+<script src="moteur/ecrans.js"></script>
+<script src="commun.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), params = new URLSearchParams(location.search);
+const canvas = $("#game"), game = new D2J.Game(canvas);
+let jeu = null;
+if (params.has("test")) document.body.classList.add("test"); // pour le vérificateur : juste le jeu
+function prepare(j) { // comme le jeu téléchargé : toujours un écran titre
+  const s = structuredClone(j);
+  if (!s.ecrans.titre && !params.has("sans-titre")) s.ecrans.titre = { texte: s.titre };
+  return s;
+}
+async function lancer() {
+  await game.configure(prepare(jeu));
+  const n = +params.get("niveau"); if (n > 0 && n <= jeu.niveaux.length) game.startLevel(n - 1);
+  $("#titre").textContent = jeu.titre; document.title = jeu.titre + " · dessin2jeu";
+  $("#keys").textContent = game.keysHint() + " · P pause · M son";
+  canvas.focus();
+}
+(async () => {
+  if (!D2Web.API) { document.body.innerHTML = `<div class="nope" style="color:#2b2620"><h2>Lance d'abord l'éditeur</h2><pre>uv run d2j-editeur</pre></div>`; return; }
+  try { jeu = await D2Web.ouvrir(params.get("jeu")); }
+  catch (e) { document.body.innerHTML = `<div class="nope" style="color:#2b2620"><h2>😕 Ce jeu ne s'ouvre pas</h2><p>${e.message}</p></div>`; return; }
+  D2Web.nav($("#tabs")); D2Web.choixDuJeu($("#jeu"));
+  await lancer();
+  window.D2J_PRET = true; // pour le vérificateur
+  D2Web.quandChange(async j => { jeu = j; await lancer(); D2Web.toast("🔄 Le jeu a été mis à jour"); });
+})();
+$("#full").onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); canvas.focus(); };
+$("#restart").onclick = () => { game.reset(); canvas.focus(); };
+$("#export").onclick = async () => { try { await D2Web.telecharger(jeu); D2Web.toast("💾 Jeu téléchargé !"); } catch (e) { D2Web.toast("😕 " + e.message, 5000); } };
+canvas.addEventListener("mousedown", () => canvas.focus());
+</script>
+</body>
+</html>

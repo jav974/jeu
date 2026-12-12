@@ -14,44 +14,86 @@ Tout tourne en local, sans compte ni IA : Python 3.13 + OpenCV pour le détourag
 ## Démarrage rapide
 
 ```bash
-uv sync                  # une fois : Python + OpenCV dans .venv/
-uv run d2j-editeur       # ouvre http://127.0.0.1:8765/web/editeur.html
+uv sync                          # une fois : Python + OpenCV dans .venv/
+uv run d2j-editeur               # ouvre http://127.0.0.1:8765/web/editeur.html
 ```
 
 Dans la page : **📷 Ajouter une photo de dessin**, choisir un héros, jouer avec les flèches, puis **💾 Télécharger mon jeu**.
 
+Pour voir tout ce que le moteur sait faire, le jeu d'exemple [`exemples/demo/`](exemples/demo/) (niveaux, combat, boss, musique, écrans) : dans le menu des jeux, « 📦 Copier l'exemple », ou `curl -s -X POST http://127.0.0.1:8765/api/jeux -d '{"depuis":"exemples/demo"}'`.
+
+### Avec Claude Code
+
+Le dépôt contient des skills (`.claude/skills/`) pour créer un jeu **en discutant**, sans vocabulaire technique : « je veux que ma fée lance des boules de feu », « un boss à la fin », « un niveau avec de la lave ». Ouvrir Claude Code dans le dossier du projet et parler de son jeu ; le skill `jeu` sert de point d'entrée, puis `perso`, `combat`, `niveau`, `sons`, `ecrans`, `effets` et `invente` (une mécanique nouvelle, écrite en module). Claude modifie `jeu.json`, vérifie le jeu dans un navigateur invisible, et les pages ouvertes se mettent à jour toutes seules.
+
 ---
 
-## L'éditeur de jeu : `d2j-editeur` + `web/editeur.html`
+## Un jeu = un dossier
+
+```
+mes-jeux/<nom>/
+  jeu.json        tout le jeu : persos, règles, réglages, combat, niveaux, écrans, sons, musique, style
+  images/         dessins propres au jeu (studio, PNG déposés)
+  sons/           voix enregistrées
+  modules/        idées propres au jeu, en JavaScript (optionnel)
+```
+
+`mes-jeux/` n'est pas suivi par git. Le format complet est décrit dans [docs/JEU-JSON.md](docs/JEU-JSON.md), les modules dans [docs/MODULES.md](docs/MODULES.md). Toutes les pages relisent `jeu.json` et les modules toutes les secondes : un changement fait à la main, dans une autre page ou par Claude s'affiche aussitôt.
+
+## Les pages : `d2j-editeur`
 
 ```bash
 uv run d2j-editeur                         # sert le projet, détoure les photos envoyées, ouvre le navigateur
-uv run d2j-editeur --out mon-jeu           # autre dossier de dessins (créé s'il n'existe pas), page vierge
+uv run d2j-editeur --jeu mon-jeu           # ouvre directement ce jeu
+uv run d2j-editeur --out autres-dessins    # autre dossier de dessins détourés
 uv run d2j-editeur --port 9000 --sans-navigateur
 ```
 
-Ce qu'on peut faire dans la page :
-- **📷 Ajouter une photo de dessin** : la photo est détourée par le serveur local et le dessin apparaît dans « Mes dessins » (HEIC de l'iPhone accepté) ;
-- **rôles** : héros (plusieurs dessins = animation de marche), objets à attraper, ennemis à éviter, décor ;
-- **type de jeu** : 🎯 Attrape (vue de dessus) ou 🏃 Plateforme (gravité, saut) ;
-- **règles** « Quand [le héros touche un objet / un ennemi / le score atteint n] → effets » (points, vies, son, confettis, tremblement, grandir, accélérer, un ennemi de plus, gagné…) ;
-- **réglages** (vitesse, tailles, nombre d'ennemis, vies, saut) et **bruitages enregistrés au micro** ;
-- **style 👾 pixel art** : tout le jeu passe en gros pixels, avec la taille des pixels, la palette (couleurs du dessin, console 8 bits, Game Boy) et un contour au choix ;
-- **💾 Télécharger mon jeu** : un seul fichier HTML qui contient tout et marche partout hors ligne.
+Les onglets en haut de chaque page (`?jeu=<nom>` dans l'adresse) :
 
-Le fichier téléchargé contient le moteur, les dessins et les sons : on peut le donner à Claude (ou à un autre assistant) pour lui demander des ajouts, par exemple « un boss à 20 points qu'il faut toucher 3 fois », « un chrono de 60 secondes » ou « un niveau 2 ».
+| Page | Ce qu'on y fait |
+|---|---|
+| ✏️ `editeur.html` | photos de dessins (détourées par le serveur), rôles (héros, objets, ennemis, boss, décor, animations, arme, projectile), type (vue de dessus ou plateforme), règles « quand → alors », combat, style pixel art, ambiance, écrans, réglages, voix enregistrées, téléchargement |
+| 🧑‍🎨 `studio.html` | retoucher un dessin (retourner, tourner, recadrer, contour autocollant, couleurs, gomme, crayon, pixel art), variantes de couleurs, animations image par image, aperçu en mouvement, enregistrement dans le jeu |
+| 🔊 `sons.html` | un bruitage pour chaque moment (tout prêt, modifié, fabriqué, ou sa voix), fabrique de bruitages, musiques toutes prêtes, composition sur une grille de notes, musique par niveau et pour le boss |
+| 🗺️ `niveaux.html` | niveaux peints case par case (murs, plateformes, piques, eau, porte, départ, objets, ennemis, boss, cœurs), plusieurs écrans qui défilent, décor et musique par niveau, test immédiat |
+| 🎮 `jouer.html` | le jeu en grand, plein écran, avec son écran titre |
 
-Sous le capot :
-- **Serveur** (`src/dessin2jeu/editeur.py`) : fichiers statiques depuis la racine du projet + `POST /api/detourer` (corps = la photo, en-tête `X-Filename`). La photo est rangée dans `photos/`, détourée dans le dossier `--out`, et le manifeste est réécrit. Réponse : `{name, mode, sprites, decor, warnings}`.
-- **Page** (`web/editeur.html`) : le moteur est dans `<script id="engine">` (`window.D2J` : `Game`, `play`, `EFFECTS`, `CONDITIONS`), l'interface en dessous. Le jeu en cours (rôles, règles, réglages, voix) est sauvegardé dans le `localStorage`, une sauvegarde par dossier de dessins.
-- **Moteur** : canvas 960×540, collisions au pixel (masque alpha), règles déclenchées une fois par contact, sons synthétisés ou voix enregistrée, état « prêt » jusqu'à la première touche.
-- **Pixel art** (dans le moteur, sans serveur ni IA) : pour chaque gros pixel, 5×5 points du dessin votent pour la couleur la plus proche de la palette, et les traits foncés votent plus fort pour que les contours fins survivent. Ensuite viennent la transparence nette, un contour d'un pixel et un agrandissement sans lissage. Palette « couleurs du dessin » = k-means (8 couleurs par dessin, 16 pour un décor). Le fond par défaut est tramé (Bayer 4×4) avec les palettes imposées. Le monde est dessiné sur une petite image calée sur la grille, puis agrandie ; le score et les textes restent nets. En pixel art, les collisions se font sur l'image en pixels affichée. Résultats mis en cache par dessin, taille et palette.
-- **Export** : le moteur est recopié avec les images et les sons en dataURL, dans un fichier HTML autonome (environ 4 Mo).
-- **Test de bout en bout** dans un Chrome invisible (puppeteer-core) : démarrage, déplacement, règles, gagné, plateforme, pixel art, absence de traînée à l'écran, nouvelle règle, envoi d'une photo, export, puis lancement du jeu exporté. Le serveur doit tourner sur le port 8765.
-  ```bash
-  (cd tools/scratch-check && npm install)                   # une fois
-  node tools/scratch-check/editeur-test.js /tmp/captures    # captures d'écran dans le dossier donné
-  ```
+Ce que sait faire le moteur (`web/moteur/`, sans dépendance) :
+- deux types de jeu : vue de dessus et plateforme (gravité, plateformes fines, trous, caméra qui suit le héros) ;
+- niveaux en cartes de cases, portes, pièges, cœurs ; boss avec barre de vie ;
+- combat : épée (coup en arc, le dessin de l'arme tourne), tir (le dessin devient projectile), PV, recul, clignotement ; ennemis qui se promènent, patrouillent, poursuivent, fuient, foncent, volent, sautent ou tirent ;
+- règles « quand → alors » : une dizaine de conditions et une trentaine d'effets (points, vies, particules, tremblement, ralenti, power-ups, boss, niveau suivant…) ;
+- particules, météo, sons synthétisés ou enregistrés, musiques en séquenceur ;
+- écran titre, pause, game over et victoire personnalisables ;
+- style pixel art : pour chaque gros pixel, 5×5 points du dessin votent pour la couleur la plus proche de la palette (les traits foncés votent plus fort pour que les contours fins survivent), puis transparence nette, contour d'un pixel et agrandissement sans lissage ; palette « couleurs du dessin » par k-means, ou palettes console et Game Boy avec tramage Bayer ; le monde est dessiné sur une petite image calée sur la grille ; collisions sur l'image affichée ;
+- collisions au pixel (masque alpha) ;
+- modules maison : nouveaux effets, conditions et crochets (`update`, `draw`, `hud`, `event`), rechargés à chaud.
+
+Le jeu téléchargé est **un seul fichier HTML** (moteur, modules, dessins et sons en dataURL, environ 4 Mo) qui marche hors ligne.
+
+Serveur (`src/dessin2jeu/editeur.py`) : fichiers statiques depuis la racine du projet, sans cache, et une petite API :
+
+| Requête | Effet |
+|---|---|
+| `GET /api/jeux` | liste des jeux |
+| `POST /api/jeux` `{titre, depuis?, nom?}` | crée un jeu (vide, ou copie de `depuis`, ex. `exemples/demo`) |
+| `PUT /api/jeux/<nom>` | enregistre `jeu.json` |
+| `POST /api/jeux/<nom>/fichier?chemin=images/x.png` | enregistre un fichier du jeu (images, sons, modules) |
+| `GET /api/jeux/<nom>/fichiers?dossier=images` | liste les fichiers d'un dossier du jeu |
+| `POST /api/detourer` (corps = la photo, en-tête `X-Filename`) | range la photo dans `photos/`, la détoure dans `--out`, réécrit le manifeste |
+
+## Vérifier
+
+Le serveur doit tourner sur le port 8765 ; les tests utilisent un Chrome invisible (puppeteer-core) et n'interfèrent pas avec l'écran.
+
+```bash
+(cd tools/scratch-check && npm install)                   # une fois
+node tools/scratch-check/verifier.js <nom>                # un jeu : problèmes du jeu.json, partie jouée par un robot, chaque niveau, captures
+NODE_PATH=tools/scratch-check/node_modules node tools/scratch-check/editeur-test.js /tmp/captures   # l'éditeur de bout en bout
+```
+
+Le test de bout en bout crée un jeu jetable et vérifie : démarrage, déplacement, règles, gagné, plateforme, pixel art, réglages en direct, `jeu.json` modifié sur le disque, combat (épée et tir), absence de traînée à l'écran, niveaux (porte, boss, victoire), nouvelle règle, envoi d'une photo, export, puis lancement du jeu exporté.
 
 ## Bien photographier un dessin
 
@@ -138,10 +180,9 @@ Prise en main de Scratch : [docs/GUIDE-SCRATCH.md](docs/GUIDE-SCRATCH.md).
 
 Prochaines étapes :
 1. Séparer les éléments qui se touchent sur la feuille (segmentation IA).
-2. Plus d'effets et de conditions dans l'éditeur : chrono, niveau 2, boss, objets qui tombent du ciel.
-3. Emballer le parcours en skills Claude Code.
-4. Styles IA (cartoon, img2img).
+2. Styles IA (cartoon, img2img).
+3. Plus de types de jeu (course, vue de dessus avec salles reliées).
 
 ## Crédits
 
-Les dessins d'exemple de `samples/raw/` viennent de Wikimedia Commons, sous licences libres : auteurs et licences dans [samples/README.md](samples/README.md).
+Les dessins d'exemple de `samples/raw/` viennent de Wikimedia Commons, sous licences libres : auteurs et licences dans [samples/README.md](samples/README.md). Ceux du jeu d'exemple en sont détourés : [exemples/demo/README.md](exemples/demo/README.md).
